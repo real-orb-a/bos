@@ -88,6 +88,9 @@ function buildDefaultBosConfig() {
       animationStyle: 'slide-in',
       lowerThirdColor: '#eab308',
       remoteImmediateScore: false,
+      remotePasswordRequired: true,
+      remoteImmediateSubstitutions: false,
+      remoteSubstitutionApprover: 'operator',
       centerScorebugDelayMs: 500,
       scorebug: {
         collapsedWidth: 340,

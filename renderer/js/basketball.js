@@ -137,7 +137,7 @@ window.BasketballModule = (() => {
       for (let period = 1; period <= match.periodCount; period++) {
         const option = document.createElement('option');
         option.value = String(period);
-        option.textContent = period <= 4 ? `Quarter ${period}` : `Overtime ${period - 4}`;
+        option.textContent = period <= 4 ? `Q${period}` : `OT${period - 4}`;
         periodSelect.appendChild(option);
       }
     }

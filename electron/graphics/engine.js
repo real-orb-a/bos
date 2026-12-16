@@ -33,7 +33,15 @@ class GraphicsEngine extends EventEmitter {
       this.remoteControlPassword = crypto.randomBytes(24).toString('hex');
       this.config.set('graphics.remoteControlKey', this.remoteControlPassword);
     }
+    this.remotePasswordRequired = this.config.get('graphics.remotePasswordRequired') !== false;
     this.remoteImmediateScore = this.config.get('graphics.remoteImmediateScore') === true;
+    this.remoteImmediateSubstitutions = this.config.get('graphics.remoteImmediateSubstitutions') === true;
+    this.remoteSubstitutionApprover = this.config.get('graphics.remoteSubstitutionApprover') === 'judge' ? 'judge' : 'operator';
+    this.pendingRemoteSubstitutionProposals = new Map();
+    this.remoteSubstitutionRequesters = new Map();
+    this.remoteSportState = null;
+    this.remoteScoreChangeHandler = null;
+    this.remoteSportStateHandler = null;
     this.remoteAthleticsReorderHandler = null;
     this.remoteAthleticsBatonTransferHandler = null;
     this.pendingRemoteScoreProposals = new Map();
@@ -132,7 +140,10 @@ class GraphicsEngine extends EventEmitter {
     return {
       port: this.port,
       password: this.remoteControlPassword,
+      passwordRequired: this.remotePasswordRequired,
       immediateScore: this.remoteImmediateScore,
+      immediateSubstitutions: this.remoteImmediateSubstitutions,
+      substitutionApprover: this.remoteSubstitutionApprover,
       addresses
     };
   }
@@ -156,12 +167,130 @@ class GraphicsEngine extends EventEmitter {
     return this.remoteImmediateScore;
   }
 
+  setRemotePasswordRequired(required) {
+    const nextValue = required !== false;
+    const config = this.config.get();
+    const graphicsConfig = config.graphics || (config.graphics = {});
+    const previousValue = graphicsConfig.remotePasswordRequired;
+    graphicsConfig.remotePasswordRequired = nextValue;
+    if (!this.config.save()) {
+      if (previousValue === undefined) delete graphicsConfig.remotePasswordRequired;
+      else graphicsConfig.remotePasswordRequired = previousValue;
+      throw new Error('Could not save the browser remote password setting.');
+    }
+    this.remotePasswordRequired = nextValue;
+    for (const client of this.connectedClients) {
+      if (!client.remoteControlClient || client.readyState !== WebSocket.OPEN) continue;
+      if (nextValue) {
+        client.remoteAuthenticated = false;
+        client.send(JSON.stringify({ type: 'REMOTE_AUTH_REQUIRED' }));
+      } else {
+        client.remoteAuthenticated = true;
+        client.send(JSON.stringify({ type: 'REMOTE_AUTH_RESULT', authenticated: true }));
+      }
+      client.send(JSON.stringify({ type: 'REMOTE_AUTH_MODE', passwordRequired: nextValue }));
+    }
+    this.broadcast({ type: 'REMOTE_PASSWORD_MODE', required: nextValue });
+    return nextValue;
+  }
+
+  setRemoteSubstitutionApproval({ immediate, approver } = {}) {
+    const nextImmediate = immediate === true;
+    const nextApprover = approver === 'judge' ? 'judge' : approver === 'operator' ? 'operator' : null;
+    if (!nextApprover) throw new Error('Choose operator or judge approval.');
+    const config = this.config.get();
+    const graphicsConfig = config.graphics || (config.graphics = {});
+    const previousImmediate = graphicsConfig.remoteImmediateSubstitutions;
+    const previousApprover = graphicsConfig.remoteSubstitutionApprover;
+    graphicsConfig.remoteImmediateSubstitutions = nextImmediate;
+    graphicsConfig.remoteSubstitutionApprover = nextApprover;
+    if (!this.config.save()) {
+      if (previousImmediate === undefined) delete graphicsConfig.remoteImmediateSubstitutions;
+      else graphicsConfig.remoteImmediateSubstitutions = previousImmediate;
+      if (previousApprover === undefined) delete graphicsConfig.remoteSubstitutionApprover;
+      else graphicsConfig.remoteSubstitutionApprover = previousApprover;
+      throw new Error('Could not save the substitutions approval setting.');
+    }
+    this.remoteImmediateSubstitutions = nextImmediate;
+    this.remoteSubstitutionApprover = nextApprover;
+    this.broadcast({ type: 'REMOTE_SUBSTITUTIONS_MODE', immediate: nextImmediate, approver: nextApprover });
+    return { immediate: nextImmediate, approver: nextApprover };
+  }
+
+  setRemoteSessionHandlers({ scoreChange, sportState } = {}) {
+    this.remoteScoreChangeHandler = typeof scoreChange === 'function' ? scoreChange : null;
+    this.remoteSportStateHandler = typeof sportState === 'function' ? sportState : null;
+  }
+
+  _applyRemoteScoreChange(team, amount) {
+    if (this.remoteScoreChangeHandler) return this.remoteScoreChangeHandler(team, amount);
+    const method = team === 'home' ? (amount > 0 ? 'addHome' : 'subtractHome') : (amount > 0 ? 'addAway' : 'subtractAway');
+    return this.scoreManager[method](Math.abs(amount));
+  }
+
+  getRemoteSubstitutionProposals() {
+    return Array.from(this.pendingRemoteSubstitutionProposals.values(), proposal => ({ ...proposal }));
+  }
+
+  submitRemoteSubstitutionProposal(ws, data) {
+    if (!data || !Array.isArray(data.players) || data.players.length < 2 || data.players.length > 30) {
+      throw new Error('Enter at least one complete substitution.');
+    }
+    if (this.pendingRemoteSubstitutionProposals.size >= 100) throw new Error('Too many substitution requests are awaiting approval.');
+    const proposal = {
+      id: crypto.randomUUID(), data,
+      approver: this.remoteSubstitutionApprover,
+      submittedAt: Date.now(),
+      clientAddress: ws._socket?.remoteAddress || 'Browser Remote'
+    };
+    this.pendingRemoteSubstitutionProposals.set(proposal.id, proposal);
+    this.remoteSubstitutionRequesters.set(proposal.id, ws);
+    this._broadcastRemoteSubstitutionProposals();
+    return proposal;
+  }
+
+  approveRemoteSubstitutionProposal(id, approver = 'operator') {
+    const proposal = this.pendingRemoteSubstitutionProposals.get(id);
+    if (!proposal) throw new Error('That substitution request is no longer awaiting approval.');
+    if (proposal.approver !== approver) throw new Error(`This request is waiting for ${proposal.approver} approval.`);
+    this.showSubstitutions(proposal.data);
+    this.pendingRemoteSubstitutionProposals.delete(id);
+    const requester = this.remoteSubstitutionRequesters.get(id);
+    if (requester?.readyState === WebSocket.OPEN) requester.send(JSON.stringify({ type: 'REMOTE_SUBSTITUTION_RESOLVED', approved: true, approver: proposal.approver }));
+    this.remoteSubstitutionRequesters.delete(id);
+    this._broadcastRemoteSubstitutionProposals();
+    return this.getRemoteSubstitutionProposals();
+  }
+
+  rejectRemoteSubstitutionProposal(id, approver = 'operator') {
+    const proposal = this.pendingRemoteSubstitutionProposals.get(id);
+    if (!proposal) throw new Error('That substitution request is no longer awaiting approval.');
+    if (proposal.approver !== approver) throw new Error(`This request is waiting for ${proposal.approver} approval.`);
+    this.pendingRemoteSubstitutionProposals.delete(id);
+    const requester = this.remoteSubstitutionRequesters.get(id);
+    if (requester?.readyState === WebSocket.OPEN) requester.send(JSON.stringify({ type: 'REMOTE_SUBSTITUTION_RESOLVED', approved: false, approver: proposal.approver }));
+    this.remoteSubstitutionRequesters.delete(id);
+    this._broadcastRemoteSubstitutionProposals();
+    return this.getRemoteSubstitutionProposals();
+  }
+
+  _broadcastRemoteSubstitutionProposals() {
+    const proposals = this.getRemoteSubstitutionProposals();
+    this.emit('remoteSubstitutionProposalsChanged', proposals);
+    const judgeProposals = proposals.filter(proposal => proposal.approver === 'judge');
+    for (const client of this.connectedClients) {
+      if (client.remoteControlClient && client.remoteAuthenticated && client.readyState === WebSocket.OPEN) {
+        client.send(JSON.stringify({ type: 'REMOTE_SUBSTITUTION_PROPOSALS', proposals: judgeProposals }));
+      }
+    }
+  }
+
   getRemoteScoreProposals() {
     return Array.from(this.pendingRemoteScoreProposals.values(), proposal => ({ ...proposal }));
   }
 
   submitRemoteScoreProposal(ws, command) {
-    const validDelta = value => Number.isSafeInteger(value) && Math.abs(value) <= 1000;
+    const validDelta = value => Number.isSafeInteger(value) && Math.abs(value) <= 100;
     if (!validDelta(command.homeDelta) || !validDelta(command.awayDelta) ||
         (command.homeDelta === 0 && command.awayDelta === 0)) {
       throw new Error('Score request must include a valid non-zero change.');
@@ -186,11 +315,15 @@ class GraphicsEngine extends EventEmitter {
     const proposal = this.pendingRemoteScoreProposals.get(id);
     if (!proposal) throw new Error('That score request is no longer awaiting approval.');
 
-    const score = this.scoreManager.getScore();
-    this.scoreManager.setScore(
-      score.home.score + proposal.homeDelta,
-      score.away.score + proposal.awayDelta
-    );
+    for (const [team, delta] of [['home', proposal.homeDelta], ['away', proposal.awayDelta]]) {
+      let remaining = delta;
+      while (remaining) {
+        const step = this.remoteSportState?.mode === 'basketball'
+          ? Math.sign(remaining) * Math.min(3, Math.abs(remaining)) : remaining;
+        this._applyRemoteScoreChange(team, step);
+        remaining -= step;
+      }
+    }
     this.pendingRemoteScoreProposals.delete(id);
     this._broadcastRemoteScoreProposals();
     return this.getRemoteScoreProposals();
@@ -233,8 +366,10 @@ class GraphicsEngine extends EventEmitter {
     this.remoteControlPassword = nextPassword;
     for (const client of this.connectedClients) {
       if (client.remoteControlClient && client.readyState === WebSocket.OPEN) {
-        client.remoteAuthenticated = false;
-        client.send(JSON.stringify({ type: 'REMOTE_AUTH_REQUIRED' }));
+        client.remoteAuthenticated = !this.remotePasswordRequired;
+        client.send(JSON.stringify(this.remotePasswordRequired
+          ? { type: 'REMOTE_AUTH_REQUIRED' }
+          : { type: 'REMOTE_AUTH_RESULT', authenticated: true }));
       }
     }
     return this.getRemoteControlInfo();
@@ -264,13 +399,10 @@ class GraphicsEngine extends EventEmitter {
           if (!this.remoteImmediateScore) {
             throw new Error('Immediate score updates are disabled in SLC.');
           }
-          if (!['home', 'away'].includes(command.team) || ![-1, 1].includes(command.amount)) {
+          if (!['home', 'away'].includes(command.team) || !Number.isSafeInteger(command.amount) || !command.amount || Math.abs(command.amount) > 100) {
             throw new Error('Invalid score adjustment.');
           }
-          const method = command.team === 'home'
-            ? (command.amount > 0 ? 'addHome' : 'subtractHome')
-            : (command.amount > 0 ? 'addAway' : 'subtractAway');
-          this.scoreManager[method](1);
+          this._applyRemoteScoreChange(command.team, command.amount);
           break;
         }
         case 'SCORE_PROPOSAL': {
@@ -324,6 +456,40 @@ class GraphicsEngine extends EventEmitter {
         case 'OFFENSE_RESET':
           this.matchEngine.resetOffenseClock();
           break;
+        case 'SUBSTITUTIONS_SHOW':
+          if (this.remoteImmediateSubstitutions) this.showSubstitutions(command.data || {});
+          else {
+            const proposal = this.submitRemoteSubstitutionProposal(ws, command.data || {});
+            ws.send(JSON.stringify({ type: 'REMOTE_COMMAND_RESULT', action: command.action, ok: true, pending: true, proposalId: proposal.id }));
+            return;
+          }
+          break;
+        case 'SUBSTITUTIONS_APPROVE':
+          this.approveRemoteSubstitutionProposal(command.proposalId, 'judge');
+          break;
+        case 'SUBSTITUTIONS_REJECT':
+          this.rejectRemoteSubstitutionProposal(command.proposalId, 'judge');
+          break;
+        case 'SPORT_STATE_UPDATE':
+          if (!this.remoteSportStateHandler) throw new Error('Sport controls are unavailable without an active session.');
+          {
+            const allowed = {
+              cricket: ['period', 'periodNumber', 'wickets', 'overs'],
+              volleyball: ['period', 'sets'],
+              'table-tennis': ['period', 'sets'],
+              badminton: ['period', 'sets']
+            }[this.remoteSportState?.mode] || [];
+            const keys = Object.keys(command.patch || {});
+            if (!keys.length || keys.some(key => !allowed.includes(key))) {
+              throw new Error('That sport-specific remote update is not allowed.');
+            }
+          }
+          this.remoteSportState = this.remoteSportStateHandler(command.patch || {});
+          this.broadcast({ type: 'REMOTE_SPORT_UPDATE', sport: this.remoteSportState });
+          break;
+        case 'SUBSTITUTIONS_HIDE':
+          this.hideSubstitutions();
+          break;
         case 'ATHLETICS_REORDER': {
           if (typeof this.remoteAthleticsReorderHandler !== 'function') {
             throw new Error('Athletics race order is unavailable.');
@@ -375,6 +541,11 @@ class GraphicsEngine extends EventEmitter {
       // Basic static file server for /graphics and /media
       const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
       let reqPath = parsedUrl.pathname;
+      // Serve the browser judge panel from the public /remote/ route while
+      // keeping its source files alongside the bundled graphics package.
+      if (reqPath === '/remote' || reqPath.startsWith('/remote/')) {
+        reqPath = `/graphics${reqPath}`;
+      }
 
       if (reqPath === '/') {
         res.writeHead(200, { 'Content-Type': 'text/html' });
@@ -386,16 +557,16 @@ class GraphicsEngine extends EventEmitter {
             <h1>SLC Broadcast Graphics Server</h1>
             <p>Active Browser Sources for OBS Studio:</p>
             <ul>
-              <li><a href="/graphics/score/" target="_blank">Score Bug (/graphics/score/)</a></li>
-              <li><a href="/graphics/screen-center-scorebug/" target="_blank">Screen Center Scorebug (/graphics/screen-center-scorebug/)</a></li>
-              <li><a href="/graphics/basketball/" target="_blank">Basketball Score Bug (/graphics/basketball/)</a></li>
-              <li><a href="/graphics/volleyball/" target="_blank">Volleyball Score Bug (/graphics/volleyball/)</a></li>
-              <li><a href="/graphics/transitions/" target="_blank">Transitions (/graphics/transitions/)</a></li>
-              <li><a href="/graphics/goal/" target="_blank">Goal Celebration (/graphics/goal/)</a></li>
-              <li><a href="/graphics/lower-third/" target="_blank">Lower Third & F1 Review (/graphics/lower-third/)</a></li>
-              <li><a href="/graphics/top-message/" target="_blank">Top Message (/graphics/top-message/)</a></li>
+              <li><strong>Match sources</strong></li>
+              <li><a href="/graphics/score/" target="_blank">Scorebug (/graphics/score/)</a></li>
+              <li><a href="/graphics/screen-center-scorebug/" target="_blank">Center scorebug (/graphics/screen-center-scorebug/)</a></li>
+              <li><a href="/graphics/lower-third/" target="_blank">Lower third message (/graphics/lower-third/)</a></li>
+              <li><a href="/graphics/top-message/" target="_blank">Top message (/graphics/top-message/)</a></li>
               <li><a href="/graphics/substitutions/" target="_blank">Substitutions (/graphics/substitutions/)</a></li>
-              <li><a href="/graphics/replay/" target="_blank">Replay Overlay (/graphics/replay/)</a></li>
+              <li><strong>Optional replay sources</strong></li>
+              <li><a href="/graphics/replay/" target="_blank">Replay overlay (/graphics/replay/)</a></li>
+              <li><a href="/graphics/transitions/" target="_blank">Transitions (/graphics/transitions/)</a></li>
+              <li><a href="/graphics/goal/" target="_blank">Goal celebration (/graphics/goal/)</a></li>
               <li><a href="/remote/" target="_blank">Key-Protected Browser Remote (/remote/)</a></li>
             </ul>
           </body>
@@ -455,6 +626,10 @@ class GraphicsEngine extends EventEmitter {
         type: 'INITIAL_SYNC',
         score: this.scoreGraphics.getPayload(),
         remoteImmediateScore: this.remoteImmediateScore,
+        remotePasswordRequired: this.remotePasswordRequired,
+        remoteImmediateSubstitutions: this.remoteImmediateSubstitutions,
+        remoteSubstitutionApprover: this.remoteSubstitutionApprover,
+        remoteSport: this.remoteSportState,
         remoteScoreProposals: this.getRemoteScoreProposals(),
         lowerThird: this.lowerThird.getState(),
         topMessage: {
@@ -465,6 +640,7 @@ class GraphicsEngine extends EventEmitter {
           ...this.getSubstitutionsState()
         },
         offense: this.matchEngine.getOffenseClockState(),
+        clock: this.matchEngine.getClockState(),
         replayOverlay: {
           active: this.replayOverlayActive,
           data: this.replayOverlayData
@@ -485,9 +661,13 @@ class GraphicsEngine extends EventEmitter {
           const parsed = JSON.parse(message.toString());
           if (parsed.type === 'REMOTE_AUTH') {
             ws.remoteControlClient = true;
-            const authenticated = this._isRemoteControlKeyValid(parsed.password);
+            const authenticated = !this.remotePasswordRequired || this._isRemoteControlKeyValid(parsed.password);
             ws.remoteAuthenticated = authenticated;
             ws.send(JSON.stringify({ type: 'REMOTE_AUTH_RESULT', authenticated }));
+            if (authenticated) {
+              const proposals = this.getRemoteSubstitutionProposals().filter(proposal => proposal.approver === 'judge');
+              ws.send(JSON.stringify({ type: 'REMOTE_SUBSTITUTION_PROPOSALS', proposals }));
+            }
           } else if (parsed.type === 'REMOTE_COMMAND') {
             this._handleRemoteCommand(ws, parsed);
           } else if (parsed.type === 'TRANSITION_COVERED') {
@@ -586,6 +766,12 @@ class GraphicsEngine extends EventEmitter {
   }
 
   setSportScorebugState(session) {
+    this.remoteSportState = session ? {
+      mode: session.modeId,
+      state: session.sportState || {},
+      home: session.teams?.home || null,
+      away: session.teams?.away || null
+    } : null;
     this.sportScorebug = null;
     if (session?.modeId === 'volleyball') {
       const state = session.sportState || {};
@@ -634,6 +820,7 @@ class GraphicsEngine extends EventEmitter {
       };
     }
     this.broadcast({ type: 'SPORT_SCOREBUG_UPDATE', sportScorebug: this.sportScorebug });
+    this.broadcast({ type: 'REMOTE_SPORT_UPDATE', sport: this.remoteSportState });
     return this.sportScorebug;
   }
 
@@ -930,7 +1117,7 @@ class GraphicsEngine extends EventEmitter {
       number: String(player?.number || '').trim().slice(0, 8)
     })).filter(player => player.name || player.number) : [];
     const requestedDuration = Number(data.duration);
-    const normalizedDuration = Number.isFinite(requestedDuration) ? Math.max(0, Math.min(3600, Math.floor(requestedDuration))) : 5;
+    const normalizedDuration = Number.isFinite(requestedDuration) ? Math.max(0, Math.min(3600, Math.floor(requestedDuration))) : 10;
     const duration = normalizedDuration === 0 ? 0 : Math.max(5, normalizedDuration);
     this.substitutionOverlayData = {
       team: String(data.team || 'TEAM').trim().slice(0, 60) || 'TEAM',

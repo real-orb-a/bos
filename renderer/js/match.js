@@ -57,13 +57,22 @@ window.MatchModule = (function() {
   const btnResetSets = document.getElementById('btn-reset-sets');
   const remoteControlLink = document.getElementById('remote-control-link');
   const remoteControlPassword = document.getElementById('remote-control-password');
+  const remotePasswordNotRequired = document.getElementById('remote-password-not-required');
   const remoteControlAddresses = document.getElementById('remote-control-addresses');
   const remoteControlPasswordStatus = document.getElementById('remote-control-password-status');
+  const remoteControlBadge = document.getElementById('remote-control-badge');
+  const remoteControlHint = document.getElementById('remote-control-hint');
   const btnSaveRemotePassword = document.getElementById('btn-save-remote-password');
   const btnToggleRemotePassword = document.getElementById('btn-toggle-remote-password');
   const remoteImmediateScore = document.getElementById('remote-immediate-score');
+  const remoteImmediateSubstitutions = document.getElementById('remote-immediate-substitutions');
+  const remoteSubApprover = document.getElementById('remote-sub-approver');
   const remoteScoreRequestCount = document.getElementById('remote-score-request-count');
   const remoteScoreRequestList = document.getElementById('remote-score-request-list');
+  const remoteSubRequestCount = document.getElementById('remote-sub-request-count');
+  const remoteSubRequestList = document.getElementById('remote-sub-request-list');
+  let savedRemoteSubstitutionSettings = { immediate: false, approver: 'operator' };
+  let savedRemotePasswordRequired = true;
 
   const eventFeedList = document.getElementById('event-feed-list');
   const btnClearEvents = document.getElementById('btn-clear-events');
@@ -228,6 +237,18 @@ window.MatchModule = (function() {
       remoteControlPasswordStatus.textContent = 'Unsaved password change. Click SAVE PASSWORD to apply it.';
     });
 
+    remotePasswordNotRequired.addEventListener('change', async () => {
+      remotePasswordNotRequired.disabled = true;
+      try {
+        savedRemotePasswordRequired = await window.bosAPI.graphics.setRemotePasswordRequired(!remotePasswordNotRequired.checked);
+        remotePasswordNotRequired.checked = !savedRemotePasswordRequired;
+        updateRemotePasswordUI();
+      } catch (error) {
+        remotePasswordNotRequired.checked = !savedRemotePasswordRequired;
+        window.alert(error.message);
+      } finally { remotePasswordNotRequired.disabled = false; }
+    });
+
     btnToggleRemotePassword.addEventListener('click', () => {
       const reveal = remoteControlPassword.type === 'password';
       remoteControlPassword.type = reveal ? 'text' : 'password';
@@ -249,6 +270,32 @@ window.MatchModule = (function() {
       }
     });
 
+    const saveSubstitutionApproval = async () => {
+      const previous = { ...savedRemoteSubstitutionSettings };
+      remoteImmediateSubstitutions.disabled = true;
+      remoteSubApprover.disabled = true;
+      try {
+        const setting = await window.bosAPI.graphics.setRemoteSubstitutionApproval({
+          immediate: remoteImmediateSubstitutions.checked,
+          approver: remoteSubApprover.value
+        });
+        remoteImmediateSubstitutions.checked = setting.immediate;
+        remoteSubApprover.value = setting.approver;
+        savedRemoteSubstitutionSettings = { immediate: setting.immediate, approver: setting.approver };
+        renderRemoteSubstitutionProposals(await window.bosAPI.graphics.getRemoteSubstitutionProposals());
+      } catch (error) {
+        remoteImmediateSubstitutions.checked = previous.immediate;
+        remoteSubApprover.value = previous.approver;
+        updateSubstitutionApprovalPanels();
+        window.alert(error.message);
+      } finally {
+        remoteImmediateSubstitutions.disabled = false;
+        remoteSubApprover.disabled = false;
+      }
+    };
+    remoteImmediateSubstitutions.addEventListener('change', saveSubstitutionApproval);
+    remoteSubApprover.addEventListener('change', saveSubstitutionApproval);
+
     remoteScoreRequestList.addEventListener('click', async (event) => {
       const button = event.target.closest('button[data-action][data-proposal-id]');
       if (!button) return;
@@ -262,6 +309,17 @@ window.MatchModule = (function() {
         window.alert(error.message);
         button.disabled = false;
       }
+    });
+    remoteSubRequestList.addEventListener('click', async event => {
+      const button = event.target.closest('button[data-action][data-proposal-id]');
+      if (!button) return;
+      button.disabled = true;
+      try {
+        const resolve = button.dataset.action === 'approve'
+          ? window.bosAPI.graphics.approveRemoteSubstitutionProposal
+          : window.bosAPI.graphics.rejectRemoteSubstitutionProposal;
+        renderRemoteSubstitutionProposals(await resolve(button.dataset.proposalId));
+      } catch (error) { window.alert(error.message); button.disabled = false; }
     });
 
     inputStartTime.addEventListener('change', () => {
@@ -386,7 +444,14 @@ window.MatchModule = (function() {
       const info = await window.bosAPI.graphics.getRemoteControlInfo();
       const addresses = info.addresses.length ? info.addresses : ['localhost'];
       remoteControlPassword.value = info.password;
+      savedRemotePasswordRequired = info.passwordRequired !== false;
+      remotePasswordNotRequired.checked = !savedRemotePasswordRequired;
+      updateRemotePasswordUI();
       remoteImmediateScore.checked = info.immediateScore;
+      remoteImmediateSubstitutions.checked = info.immediateSubstitutions === true;
+      remoteSubApprover.value = info.substitutionApprover === 'judge' ? 'judge' : 'operator';
+      savedRemoteSubstitutionSettings = { immediate: remoteImmediateSubstitutions.checked, approver: remoteSubApprover.value };
+      updateSubstitutionApprovalPanels();
       remoteControlLink.href = `http://${addresses[0]}:${info.port}/remote/`;
       remoteControlLink.textContent = remoteControlLink.href;
       remoteControlAddresses.textContent = addresses.length > 1
@@ -398,13 +463,69 @@ window.MatchModule = (function() {
     }
   }
 
+  function updateRemotePasswordUI() {
+    const keyRow = document.getElementById('remote-control-key-row');
+    const passwordFree = remotePasswordNotRequired.checked;
+    keyRow.hidden = passwordFree;
+    remoteControlBadge.textContent = passwordFree ? 'NO PASSWORD' : 'KEY PROTECTED';
+    remoteControlHint.textContent = passwordFree
+      ? 'Anyone who can reach this link on your network can control the match.'
+      : 'Open this link on a device on the same network. Enter the password to control the match.';
+    remoteControlPasswordStatus.textContent = passwordFree
+      ? 'Password-free remote access is enabled; anyone who can reach the remote can control the match.'
+      : 'At least 8 characters. Saving a new password locks out connected remote browsers.';
+  }
+
   async function loadRemoteScoreProposals() {
     try {
       renderRemoteScoreProposals(await window.bosAPI.graphics.getRemoteScoreProposals());
+      renderRemoteSubstitutionProposals(await window.bosAPI.graphics.getRemoteSubstitutionProposals());
     } catch (error) {
       console.error('Failed to load remote score requests:', error);
       remoteScoreRequestList.textContent = 'Could not load score requests.';
     }
+  }
+
+  function renderRemoteSubstitutionProposals(proposals) {
+    const pending = Array.isArray(proposals) ? proposals : [];
+    const operatorRequests = pending.filter(proposal => proposal.approver !== 'judge');
+    remoteSubRequestCount.textContent = String(operatorRequests.length);
+    renderSubRequestList(operatorRequests, remoteSubRequestList, 'No substitution requests awaiting operator approval.');
+    updateSubstitutionApprovalPanels();
+  }
+
+  function renderSubRequestList(requests, list, emptyText) {
+    list.replaceChildren();
+    if (!requests.length) {
+      const empty = document.createElement('span'); empty.className = 'remote-score-empty';
+      empty.textContent = emptyText; list.append(empty); return;
+    }
+    requests.forEach(proposal => {
+      const row = document.createElement('div'); row.className = 'remote-score-request';
+      const summary = document.createElement('div'); summary.className = 'remote-score-request-summary';
+      const players = proposal.data?.players || [];
+      const outgoing = players.filter(player => player.direction === 'out').map(player => player.name || `#${player.number}`).join(', ');
+      const incoming = players.filter(player => player.direction === 'in').map(player => player.name || `#${player.number}`).join(', ');
+      summary.textContent = `${proposal.data?.team || 'Team'} · ${outgoing} → ${incoming}`;
+      const source = document.createElement('div'); source.className = 'remote-score-request-source';
+      source.textContent = `Browser remote · ${new Date(proposal.submittedAt).toLocaleTimeString()}`;
+      const actions = document.createElement('div'); actions.className = 'remote-score-request-actions';
+      for (const action of ['approve', 'reject']) {
+        const button = document.createElement('button'); button.type = 'button';
+        button.className = action === 'approve' ? 'remote-score-approve' : 'remote-score-reject';
+        button.dataset.action = action; button.dataset.proposalId = proposal.id;
+        button.textContent = action.toUpperCase(); actions.append(button);
+      }
+      row.append(summary, source, actions); list.append(row);
+    });
+  }
+
+  function updateSubstitutionApprovalPanels() {
+    const immediate = remoteImmediateSubstitutions.checked;
+    const judgeMode = remoteSubApprover.value === 'judge';
+    const hasOperatorRequests = Number(remoteSubRequestCount.textContent) > 0;
+    document.getElementById('remote-sub-approver-row').hidden = immediate;
+    document.getElementById('remote-operator-sub-approval').hidden = (immediate || judgeMode) && !hasOperatorRequests;
   }
 
   function renderRemoteScoreProposals(proposals) {
@@ -505,6 +626,7 @@ window.MatchModule = (function() {
     window.bosAPI.graphics.onRemoteScoreProposalsChanged((proposals) => {
       renderRemoteScoreProposals(proposals);
     });
+    window.bosAPI.graphics.onRemoteSubstitutionProposalsChanged(renderRemoteSubstitutionProposals);
 
     window.bosAPI.match.onClockTick((clock) => {
       updateClockUI(clock);

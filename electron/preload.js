@@ -202,7 +202,9 @@ const api = {
     },
     getRemoteControlInfo: () => ipcRenderer.invoke('graphics:getRemoteControlInfo'),
     setRemoteControlPassword: (password) => ipcRenderer.invoke('graphics:setRemoteControlPassword', password),
+    setRemotePasswordRequired: required => ipcRenderer.invoke('graphics:setRemotePasswordRequired', required),
     setRemoteImmediateScore: (enabled) => ipcRenderer.invoke('graphics:setRemoteImmediateScore', enabled),
+    setRemoteSubstitutionApproval: options => ipcRenderer.invoke('graphics:setRemoteSubstitutionApproval', options),
     getRemoteScoreProposals: () => ipcRenderer.invoke('graphics:getRemoteScoreProposals'),
     approveRemoteScoreProposal: (id) => ipcRenderer.invoke('graphics:approveRemoteScoreProposal', id),
     rejectRemoteScoreProposal: (id) => ipcRenderer.invoke('graphics:rejectRemoteScoreProposal', id),
@@ -210,6 +212,14 @@ const api = {
       const cb = (_, data) => callback(data);
       ipcRenderer.on('graphics:remoteScoreProposalsChanged', cb);
       return () => ipcRenderer.removeListener('graphics:remoteScoreProposalsChanged', cb);
+    },
+    getRemoteSubstitutionProposals: () => ipcRenderer.invoke('graphics:getRemoteSubstitutionProposals'),
+    approveRemoteSubstitutionProposal: id => ipcRenderer.invoke('graphics:approveRemoteSubstitutionProposal', id),
+    rejectRemoteSubstitutionProposal: id => ipcRenderer.invoke('graphics:rejectRemoteSubstitutionProposal', id),
+    onRemoteSubstitutionProposalsChanged: callback => {
+      const cb = (_, data) => callback(data);
+      ipcRenderer.on('graphics:remoteSubstitutionProposalsChanged', cb);
+      return () => ipcRenderer.removeListener('graphics:remoteSubstitutionProposalsChanged', cb);
     },
     onQueueUpdated: (callback) => {
       const cb = (_, data) => callback(data);

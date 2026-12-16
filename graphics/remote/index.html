@@ -2,21 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090d16">
-  <title>BOS Browser Remote</title>
+  <title>SLC Browser Remote</title>
   <link rel="stylesheet" href="remote.css">
 </head>
 <body>
   <main class="remote-app">
     <header>
-      <div class="brand">BOS <span>BROWSER REMOTE</span></div>
+      <div class="brand">SLC <span>BROWSER REMOTE</span></div>
       <div class="connection-status" id="connection-status">CONNECTING</div>
     </header>
 
     <section class="auth-panel" id="auth-panel">
       <h1>Connect to match controls</h1>
-      <p>Enter the current browser remote password set in BOS.</p>
+      <p id="auth-instructions">Enter the current browser remote password set in SLC.</p>
       <form id="auth-form">
         <label for="access-key">PASSWORD</label>
         <div class="password-input-row">
@@ -34,8 +34,9 @@
         <p class="athletics-order-hint" id="athletics-order-title">Use ↑ and ↓ to move runners one place.</p>
         <div class="athletics-order-list" id="athletics-order-list"></div>
       </section>
+      <p class="remote-mode-hint hidden" id="sport-mode-hint">Waiting for an active session.</p>
       <section class="score-panel">
-        <h1>SCORE</h1>
+        <h1 id="score-panel-title">SCORE</h1>
         <p class="score-mode-status" id="score-mode-status">Loading score update mode…</p>
         <div class="team-row" id="home-row">
           <div class="team-info">
@@ -47,6 +48,7 @@
             <button data-team="home" data-amount="1" aria-label="Increase home score">+</button>
           </div>
         </div>
+        <div class="score-value-buttons" id="home-score-value-buttons" data-team="home" hidden></div>
         <div class="team-row" id="away-row">
           <div class="team-info">
             <span class="team-name" id="away-name">AWAY</span>
@@ -57,9 +59,18 @@
             <button data-team="away" data-amount="1" aria-label="Increase away score">+</button>
           </div>
         </div>
-        <p class="set-tally" id="set-tally" hidden>SETS 0–0</p>
+        <div class="score-value-buttons" id="away-score-value-buttons" data-team="away" hidden></div>
+        <section class="remote-sport-panel" id="cricket-controls" hidden>
+          <div class="remote-sport-heading"><strong id="cricket-innings">INNINGS 1</strong><button class="secondary" id="btn-next-innings">NEXT INNINGS</button></div>
+          <div class="remote-sport-stats" id="cricket-team-stats"></div>
+        </section>
+        <section class="remote-sport-panel" id="sets-controls" hidden>
+          <div class="remote-sport-heading"><strong id="sets-label">SETS / GAMES</strong></div>
+          <div class="remote-set-row" data-team="home"><span id="home-set-name">HOME</span><button class="secondary" data-set-side="home" data-delta="-1">−</button><strong id="home-set-count">0</strong><button class="secondary" data-set-side="home" data-delta="1">+</button></div>
+          <div class="remote-set-row" data-team="away"><span id="away-set-name">AWAY</span><button class="secondary" data-set-side="away" data-delta="-1">−</button><strong id="away-set-count">0</strong><button class="secondary" data-set-side="away" data-delta="1">+</button></div>
+        </section>
         <div class="score-approval" id="score-approval">
-          <span id="pending-score-label">Stage score changes and send them to BOS for approval.</span>
+          <span id="pending-score-label">Stage score changes and send them to SLC for approval.</span>
           <button id="btn-submit-score-request" disabled>REQUEST SCORE CHANGE</button>
         </div>
       </section>
@@ -105,6 +116,29 @@
         </div>
       </section>
       <p class="control-feedback" id="control-feedback" role="status"></p>
+      <section class="remote-substitution-panel" id="remote-substitution-panel">
+        <h2>SUBSTITUTIONS</h2>
+        <p class="remote-mode-hint" id="remote-submission-mode">Substitutions require operator approval.</p>
+        <div class="remote-substitution-fields">
+          <label>TEAM<select id="remote-sub-team"><option value="">Choose team</option></select></label>
+          <label>TEAM NAME STYLE<select id="remote-sub-team-style"><option value="long">LONG NAME</option><option value="short">SHORT NAME</option></select></label>
+          <label>PLAYER DETAILS<select id="remote-sub-display"><option value="both">NAME + NUMBER</option><option value="name">NAME ONLY</option><option value="number">NUMBER ONLY</option></select></label>
+          <label>SUBSTITUTIONS REMAINING (OPTIONAL)<input id="remote-sub-remaining" type="number" min="0" max="99" placeholder="Optional"></label>
+          <label>DURATION IN SECONDS (0 = UNTIL HIDDEN)<input id="remote-sub-duration" type="number" min="0" max="3600" value="10"></label>
+          <label>SCREEN POSITION<select id="remote-sub-position"><option value="left">LEFT</option><option value="center">CENTER</option><option value="right" selected>RIGHT</option></select></label>
+        </div>
+        <div class="remote-substitution-list" id="remote-substitution-list"></div>
+        <div class="remote-substitution-actions">
+          <button class="secondary" id="btn-remote-add-sub">ADD SUBSTITUTION</button>
+          <button id="btn-remote-show-subs">TAKE LIVE</button>
+          <button class="secondary" id="btn-remote-hide-subs">HIDE</button>
+        </div>
+        <div class="remote-substitution-feedback" id="remote-sub-feedback" role="status" aria-live="polite"></div>
+        <section class="remote-sub-approval-panel" id="remote-sub-approval-panel" hidden>
+          <h3>JUDGE APPROVALS</h3>
+          <div class="remote-sub-approval-list" id="remote-sub-approval-list"></div>
+        </section>
+      </section>
     </section>
   </main>
   <script src="remote.js"></script>

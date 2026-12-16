@@ -125,7 +125,10 @@
       "useFullName": false,
       "position": "bottom-center",
       "animation": "slide-in"
-    }
+    },
+    "remoteImmediateSubstitutions": false,
+    "remoteSubstitutionApprover": "operator",
+    "remotePasswordRequired": true
   },
   "transitions": {
     "defaultTransition": "Fade",
@@ -172,7 +175,7 @@
     "awaySetsWon": 0,
     "offenseSeconds": 24,
     "offenseTimerSeconds": 24,
-    "offenseTimerEnabled": true,
+    "offenseTimerEnabled": false,
     "startSeconds": 600,
     "regulationMinutes": 90
   },

@@ -85,9 +85,9 @@ function registerIpcHandlers({
     matchEngine.setMatchState('PRE_MATCH');
     const clockConfig = {
       football: { mode: 'stopwatch', minutes: 90, period: '1st Half' },
-      basketball: { mode: 'countdown', minutes: 10, period: '1st Quarter' },
+      basketball: { mode: 'countdown', minutes: 10, period: 'Q1' },
       cricket: { mode: 'none', minutes: 90, period: '1st Innings' },
-      netball: { mode: 'countdown', minutes: 15, period: '1st Quarter' },
+      netball: { mode: 'countdown', minutes: 15, period: 'Q1' },
       volleyball: { mode: 'none', minutes: 90, period: 'Set 1' },
       'table-tennis': { mode: 'none', minutes: 90, period: 'Game 1' },
       badminton: { mode: 'none', minutes: 90, period: 'Game 1' },
@@ -244,6 +244,9 @@ function registerIpcHandlers({
   graphicsEngine.on('remoteScoreProposalsChanged', (proposals) =>
     sendToRenderer('graphics:remoteScoreProposalsChanged', proposals)
   );
+  graphicsEngine.on('remoteSubstitutionProposalsChanged', proposals =>
+    sendToRenderer('graphics:remoteSubstitutionProposalsChanged', proposals)
+  );
 
   goalWorkflow.on('workflowStarted', (data) => sendToRenderer('workflow:started', data));
   goalWorkflow.on('workflowStep', (data) => sendToRenderer('workflow:step', data));
@@ -377,10 +380,15 @@ function registerIpcHandlers({
   );
   ipcMain.handle('graphics:getRemoteControlInfo', () => graphicsEngine.getRemoteControlInfo());
   ipcMain.handle('graphics:setRemoteControlPassword', (_, password) => graphicsEngine.setRemoteControlPassword(password));
+  ipcMain.handle('graphics:setRemotePasswordRequired', (_, required) => graphicsEngine.setRemotePasswordRequired(required));
   ipcMain.handle('graphics:setRemoteImmediateScore', (_, enabled) => graphicsEngine.setRemoteImmediateScore(enabled));
+  ipcMain.handle('graphics:setRemoteSubstitutionApproval', (_, options) => graphicsEngine.setRemoteSubstitutionApproval(options));
   ipcMain.handle('graphics:getRemoteScoreProposals', () => graphicsEngine.getRemoteScoreProposals());
   ipcMain.handle('graphics:approveRemoteScoreProposal', (_, id) => graphicsEngine.approveRemoteScoreProposal(id));
   ipcMain.handle('graphics:rejectRemoteScoreProposal', (_, id) => graphicsEngine.rejectRemoteScoreProposal(id));
+  ipcMain.handle('graphics:getRemoteSubstitutionProposals', () => graphicsEngine.getRemoteSubstitutionProposals());
+  ipcMain.handle('graphics:approveRemoteSubstitutionProposal', (_, id) => graphicsEngine.approveRemoteSubstitutionProposal(id));
+  ipcMain.handle('graphics:rejectRemoteSubstitutionProposal', (_, id) => graphicsEngine.rejectRemoteSubstitutionProposal(id));
 
   // --- Goal Workflow IPC Handlers ---
   ipcMain.handle('goal:trigger', async (_, { team, options }) => await goalWorkflow.triggerGoal(team, options));

@@ -91,6 +91,21 @@ async function initializeApp() {
   graphicsEngine.setRemoteAthleticsBatonTransferHandler(resultId =>
     sessionManager.transferAthleticsBaton(resultId)
   );
+  graphicsEngine.setRemoteSessionHandlers({
+    scoreChange: (side, amount) => {
+      const outcome = sessionManager.applyScoreChange(side, amount, scoreManager, eventLogger);
+      if (outcome.completed && outcome.session.modeId === 'volleyball') {
+        matchEngine.adjustSetTally(outcome.completed.winner, 1);
+      }
+      graphicsEngine.setSportScorebugState(outcome.session);
+      return outcome;
+    },
+    sportState: patch => {
+      const session = sessionManager.updateSportState(patch);
+      graphicsEngine.setSportScorebugState(session);
+      return graphicsEngine.remoteSportState;
+    }
+  });
   if (recovery.recoverable) {
     graphicsEngine.setScorebugVisible(recovery.activeSession.modeId !== 'formal-event');
     if (recovery.activeSession.modeId === 'athletics') graphicsEngine.resetAthleticsScorebug();

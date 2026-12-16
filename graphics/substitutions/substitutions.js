@@ -36,12 +36,10 @@
       if (!group.length) return;
       const section = document.createElement('section');
       section.className = `direction-group ${direction}-group`;
-      const heading = document.createElement('h2');
-      heading.className = 'direction-heading';
-      heading.textContent = label;
+      section.setAttribute('aria-label', label);
       const list = document.createElement('div');
       list.className = 'direction-players';
-      section.append(heading, list);
+      section.appendChild(list);
       group.forEach((player, index) => {
         const row = document.createElement('div');
         row.className = `player-row ${direction}`;

@@ -667,17 +667,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     const legacyMatchControls = document.querySelector('.col-match');
     const operatorWorkspace = document.querySelector('.operator-workspace');
     const substitutionsPanel = document.getElementById('substitutions-panel');
+    const remoteControlPanel = document.getElementById('remote-control-panel');
     const athleticsDashboard = document.getElementById('athletics-dashboard');
     const athleticsSideRail = document.querySelector('.athletics-side-rail');
     if (isFootball) {
       document.getElementById('football-controls-slot').appendChild(legacyMatchControls);
-      document.getElementById('football-controls-slot').appendChild(substitutionsPanel);
+      document.getElementById('select-period').closest('.form-row').after(substitutionsPanel);
     } else {
       operatorWorkspace.appendChild(legacyMatchControls);
       legacyMatchControls.classList.add('hidden');
-      document.getElementById('session-scoreboard').after(substitutionsPanel);
     }
     substitutionsPanel.classList.toggle('hidden', isAthletics);
+    sessionOpsPanel.appendChild(remoteControlPanel);
     legacyMatchControls.classList.toggle('hidden', !isFootball);
     document.querySelector('.col-replay').classList.add('hidden');
     document.getElementById('session-scoreboard').classList.toggle('hidden', isAthletics || isFootball);
@@ -719,6 +720,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         sessionOpsPanel.querySelector('.panel-header').after(scorebugControls);
       }
       clockControlsAnchor.after(clockControls);
+      if (!isFootball) clockControls.after(substitutionsPanel);
       replayOperationsAnchor.before(replayOperations);
       graphicsControlsAnchor.after(graphicsControls);
     }
@@ -1643,6 +1645,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       await window.slcAPI.session.end();
       document.getElementById('session-scorebug-toggle').classList.add('hidden');
       document.getElementById('scorebug-controls-anchor').after(document.getElementById('scorebug-session-controls'));
+      document.getElementById('remote-control-panel-anchor').after(document.getElementById('remote-control-panel'));
       document.body.removeAttribute('data-active-mode');
       document.getElementById('btn-end-session').classList.add('hidden');
       document.getElementById('session-context-banner').classList.add('hidden');

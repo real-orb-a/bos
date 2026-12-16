@@ -12,13 +12,14 @@
 
 body {
   margin: 0;
-  min-width: 300px;
+  min-width: 0;
   min-height: 100vh;
   background: radial-gradient(ellipse at top, #162237 0%, #090d16 60%);
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
 }
 
@@ -38,9 +39,12 @@ button:active {
 }
 
 .remote-app {
-  width: min(100%, 560px);
+  width: min(100%, 720px);
   margin: 0 auto;
-  padding: 20px 16px 36px;
+  padding: max(20px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-left))
+    max(36px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-right));
 }
 
 header {
@@ -125,6 +129,16 @@ input {
   padding: 0 12px;
 }
 
+select {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #334155;
+  border-radius: 9px;
+  background: #070b12;
+  color: #fff;
+  padding: 0 10px;
+}
+
 input:focus {
   border-color: #38bdf8;
 }
@@ -156,8 +170,50 @@ input:focus {
 }
 
 .score-panel {
-  padding: 18px;
+  padding: clamp(12px, 3.5vw, 18px);
 }
+
+.remote-substitution-panel {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid rgba(148,163,184,.2);
+  border-radius: 14px;
+  background: rgba(15,23,42,.78);
+}
+.remote-substitution-panel h2 { margin: 0; color: #e2e8f0; font-size: 12px; letter-spacing: 1px; }
+.remote-mode-hint { margin: 0; font-size: 11px; }
+.remote-mode-hint.hidden { display: none; }
+.remote-substitution-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.remote-substitution-fields label { display: grid; gap: 6px; }
+.remote-substitution-fields input, .remote-substitution-fields select,
+.remote-sub-player input { width: 100%; min-width: 0; min-height: 42px; padding: 0 10px; border: 1px solid #334155; border-radius: 8px; background: #070b12; color: #fff; font-size: 12px; }
+.remote-substitution-fields select { color-scheme: dark; }
+.remote-substitution-list { display: grid; gap: 9px; }
+.remote-sub-pair { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; gap: 7px; align-items: center; padding: 9px; border: 1px solid rgba(148,163,184,.16); border-radius: 9px; background: rgba(2,6,23,.48); }
+.remote-sub-player { display: grid; gap: 6px; min-width: 0; }
+.remote-sub-player strong { color: #94a3b8; font-size: 9px; letter-spacing: 1px; }
+.remote-sub-player.out strong { color: #fb7185; }
+.remote-sub-player.in strong { color: #4ade80; }
+.remote-sub-player input.field-hidden { display: none; }
+.remote-sub-pair button { min-height: 40px; padding: 0 10px; background: #1f2937; }
+.remote-substitution-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.remote-substitution-actions button { min-height: 44px; padding: 0 8px; font-size: 10px; }
+.remote-substitution-feedback { display: none; padding: 10px; border: 1px solid transparent; border-radius: 8px; font-size: 12px; font-weight: 800; }
+.remote-substitution-feedback.is-visible { display: block; }
+.remote-substitution-feedback.is-error { color: #fecaca; border-color: rgba(248,113,113,.55); background: rgba(127,29,29,.35); }
+.remote-substitution-feedback.is-success { color: #bbf7d0; border-color: rgba(74,222,128,.5); background: rgba(20,83,45,.35); }
+.remote-sub-approval-panel { display: grid; gap: 9px; padding: 12px; border: 1px solid rgba(56,189,248,.35); border-radius: 10px; background: rgba(8,47,73,.28); }
+.remote-sub-approval-panel h3 { margin: 0; color: #7dd3fc; font-size: 10px; letter-spacing: 1px; }
+.remote-sub-approval-list { display: grid; gap: 8px; }
+.remote-judge-sub-request { display: grid; gap: 7px; padding: 9px; border: 1px solid rgba(148,163,184,.18); border-radius: 8px; background: rgba(2,6,23,.55); }
+.remote-judge-sub-request strong { color: #e2e8f0; font-size: 11px; }
+.remote-judge-sub-request small { color: #94a3b8; font-size: 10px; }
+.remote-judge-sub-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.remote-judge-sub-actions button { min-height: 38px; font-size: 10px; }
+.remote-judge-sub-actions button:last-child { background: #7f1d1d; }
+.remote-sub-player input.field-invalid { border-color: #f87171; box-shadow: 0 0 0 1px rgba(248,113,113,.4); }
+.remote-substitution-fields .field-invalid { border-color: #f87171; box-shadow: 0 0 0 1px rgba(248,113,113,.4); }
 
 .athletics-order-panel {
   padding: 16px;
@@ -255,6 +311,21 @@ input:focus {
 .score-buttons button:last-child {
   background: #0369a1;
 }
+
+.score-value-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(54px, 1fr)); gap: 6px; margin: -4px 0 7px; }
+.score-value-buttons button { min-height: 36px; padding: 0 6px; border: 1px solid rgba(56,189,248,.3); background: rgba(3,105,161,.55); font-size: 11px; }
+.remote-sport-panel { display: grid; gap: 9px; margin-top: 12px; padding: 12px; border: 1px solid rgba(56,189,248,.2); border-radius: 10px; background: rgba(2,6,23,.45); }
+.remote-sport-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #bae6fd; font-size: 11px; }
+.remote-sport-heading button { min-height: 38px; padding: 0 10px; font-size: 9px; }
+.remote-sport-stats, .remote-set-row { display: grid; gap: 7px; }
+.cricket-team-stat { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 6px; padding-top: 8px; border-top: 1px solid rgba(148,163,184,.15); }
+.cricket-team-stat strong { grid-column: 1 / -1; color: #e2e8f0; font-size: 11px; }
+.cricket-team-stat span { color: #94a3b8; font-size: 10px; font-weight: 800; }
+.cricket-team-stat button { min-height: 38px; padding: 0 8px; font-size: 9px; }
+.remote-set-row { grid-template-columns: minmax(0,1fr) 42px 36px 42px; align-items: center; }
+.remote-set-row span { overflow: hidden; color: #cbd5e1; font-size: 11px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.remote-set-row strong { text-align: center; font-size: 18px; }
+.remote-set-row button { min-height: 38px; padding: 0; }
 
 .set-tally {
   margin: 12px 0 0;
@@ -401,7 +472,37 @@ input:focus {
 }
 
 @media (max-width: 380px) {
+  .remote-app {
+    padding: max(12px, env(safe-area-inset-top))
+      max(10px, env(safe-area-inset-left))
+      max(24px, env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-right));
+  }
+  .score-panel { padding: 12px; }
+  .team-row { gap: 6px; }
+  .team-info { gap: 6px; }
+  .team-name { font-size: 10px; }
+  .team-info strong { font-size: 25px; }
+  .score-buttons { gap: 5px; }
+  .score-buttons button { width: 42px; }
   .timer-panel {
     grid-template-columns: 1fr;
   }
+  .remote-substitution-fields { grid-template-columns: 1fr; }
+  .remote-sub-pair { grid-template-columns: 1fr; }
+  .remote-sub-pair button { justify-self: end; }
+}
+
+@media (max-width: 520px) {
+  .athletics-order-row,
+  .athletics-order-row.readonly {
+    grid-template-columns: 30px 10px minmax(0, 1fr) minmax(38px, auto) minmax(38px, auto) 72px;
+    gap: 4px;
+    padding: 6px;
+  }
+  .athletics-order-row > span { font-size: 10px; }
+  .athletics-order-row > .athletics-order-result { font-size: 9px; }
+  .athletics-order-move { width: 32px; min-height: 38px; }
+  .athletics-order-transfer { padding: 0 4px; font-size: 8px; }
+  .athletics-order-row.readonly { grid-template-columns: 30px 10px minmax(0, 1fr) minmax(38px, auto) minmax(38px, auto); }
 }

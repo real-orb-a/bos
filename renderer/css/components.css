@@ -210,6 +210,19 @@
   line-height: 1.4;
 }
 
+.remote-sub-approver-row {
+  display: grid;
+  gap: 7px;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+}
+
+.remote-sub-approver-row select {
+  width: 100%;
+}
+
 .remote-score-approval {
   display: flex;
   flex-direction: column;
@@ -1406,12 +1419,18 @@
 .substitution-air-indicator .panel-badge.is-live::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 9px rgba(74,222,128,.8); animation: substitution-live-pulse 1.4s ease-in-out infinite; }
 @keyframes substitution-live-pulse { 50% { opacity: .45; box-shadow: 0 0 2px rgba(74,222,128,.45); } }
 .substitution-player-list { display: grid; gap: 12px; margin: 10px 0 14px; }
+.substitution-feedback { display: none; padding: 10px 12px; border: 1px solid transparent; border-radius: var(--radius-sm, 4px); font-size: 12px; font-weight: 800; }
+.substitution-feedback.is-visible { display: block; }
+.substitution-feedback.is-error { color: #fecaca; border-color: rgba(248,113,113,.55); background: rgba(127,29,29,.32); }
+.substitution-feedback.is-success { color: #bbf7d0; border-color: rgba(74,222,128,.48); background: rgba(20,83,45,.30); }
 .substitution-pair-row { display: grid; grid-template-columns: minmax(0, 1fr) 60px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 10px; border: 1px solid var(--border-color, rgba(255,255,255,.12)); border-radius: var(--radius-md, 6px); background: var(--bg-card, rgba(255,255,255,.025)); }
 .substitution-player-card { display: grid; grid-template-columns: minmax(0, 1fr) 92px; gap: 7px; align-items: center; }
 .substitution-player-card strong { grid-column: 1 / -1; font-size: 10px; letter-spacing: 1px; }
 .substitution-player-card.out strong { color: #ff5968; }
 .substitution-player-card.in strong { color: #36d98a; }
 .substitution-player-card .styled-input { min-width: 0; }
+.substitution-player-card .field-invalid, #substitution-team.field-invalid { border-color: #f87171; box-shadow: 0 0 0 1px rgba(248,113,113,.4); }
+.substitution-player-card.single-field { grid-template-columns: minmax(0, 1fr); }
 .substitution-pair-arrows { display: flex; justify-content: center; gap: 8px; }
 .sub-arrow { font-size: 22px; font-weight: 900; }
 .out-arrow { color: #ff5968; }

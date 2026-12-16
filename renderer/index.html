@@ -487,7 +487,7 @@
           </div>
           <div class="form-group flex-1">
             <label>ON-AIR DURATION (SEC, MIN 5; 0 = UNTIL HIDDEN)</label>
-            <input id="substitution-duration" class="styled-input" type="number" min="0" max="3600" value="5">
+            <input id="substitution-duration" class="styled-input" type="number" min="0" max="3600" value="10">
           </div>
           <div class="form-group flex-1">
             <label>OVERLAY POSITION</label>
@@ -505,7 +505,7 @@
           <button type="button" class="primary-action-btn" id="btn-show-substitutions">TAKE LIVE</button>
           <button type="button" class="secondary-action-btn" id="btn-hide-substitutions">HIDE</button>
         </div>
-        <div class="settings-hint" id="substitution-feedback" aria-live="polite"></div>
+        <div class="substitution-feedback" id="substitution-feedback" role="status" aria-live="polite"></div>
       </div>
 
       <!-- Match Events Stream (Section 19) -->
@@ -681,26 +681,56 @@
         </div>
       </div>
 
-      <div class="card-panel remote-control-panel">
+      <div id="remote-control-panel-anchor"></div>
+      <div class="card-panel remote-control-panel" id="remote-control-panel">
         <div class="panel-header">
           <h2>BROWSER REMOTE</h2>
-          <span class="panel-badge">KEY PROTECTED</span>
+          <span class="panel-badge" id="remote-control-badge">KEY PROTECTED</span>
         </div>
-        <p class="remote-control-hint">Open this link on a device on the same network. The password is required to control the timers and approve score changes.</p>
+        <p class="remote-control-hint" id="remote-control-hint">Open this link on a device on the same network. The password is required to control the match.</p>
         <a class="remote-control-link" id="remote-control-link" target="_blank" rel="noopener noreferrer">Loading remote link…</a>
-        <div class="remote-control-key-row">
+        <div class="remote-control-key-row" id="remote-control-key-row">
           <input type="password" class="styled-input" id="remote-control-password" autocomplete="new-password" aria-label="Browser remote password" minlength="8">
           <button type="button" class="secondary-action-btn remote-password-visibility" id="btn-toggle-remote-password" aria-pressed="false">SHOW</button>
           <button type="button" class="secondary-action-btn" id="btn-save-remote-password">SAVE PASSWORD</button>
         </div>
         <div class="remote-control-addresses" id="remote-control-password-status">At least 8 characters. Saving a new password locks out connected remote browsers.</div>
         <label class="remote-immediate-score-toggle">
-          <input type="checkbox" id="remote-immediate-score">
+          <input type="checkbox" id="remote-password-not-required">
           <span class="remote-immediate-score-copy">
-            <strong>IMMEDIATE SCORE UPDATES</strong>
-            <small>Apply browser score changes immediately instead of waiting for your approval below.</small>
+            <strong>NO PASSWORD REQUIRED FOR THE REMOTE</strong>
+            <small>Anyone who can reach this remote over your network can control the match.</small>
           </span>
         </label>
+        <label class="remote-immediate-score-toggle">
+          <input type="checkbox" id="remote-immediate-score">
+          <span class="remote-immediate-score-copy">
+            <strong>APPLY SCORE CHANGES IMMEDIATELY</strong>
+            <small>On: apply score changes immediately. Off: hold each score change for judge approval below.</small>
+          </span>
+        </label>
+        <label class="remote-immediate-score-toggle">
+          <input type="checkbox" id="remote-immediate-substitutions">
+          <span class="remote-immediate-score-copy">
+            <strong>APPLY SUBSTITUTIONS IMMEDIATELY</strong>
+            <small>Judges submit from the remote. On: go live immediately. Off: send for approval below.</small>
+          </span>
+        </label>
+        <label class="remote-sub-approver-row" id="remote-sub-approver-row" hidden>APPROVAL REQUIRED FROM
+          <select class="styled-select" id="remote-sub-approver">
+            <option value="operator">OPERATOR · MAIN PROGRAM</option>
+            <option value="judge">JUDGES · REMOTE</option>
+          </select>
+        </label>
+        <div class="remote-score-approval" id="remote-operator-sub-approval">
+          <div class="remote-score-approval-heading">
+            <strong>OPERATOR APPROVAL REQUESTS</strong>
+            <span id="remote-sub-request-count">0</span>
+          </div>
+          <div class="remote-score-request-list" id="remote-sub-request-list">
+            <span class="remote-score-empty">No substitution requests awaiting approval.</span>
+          </div>
+        </div>
         <div class="remote-score-approval">
           <div class="remote-score-approval-heading">
             <strong>REMOTE SCORE REQUESTS</strong>

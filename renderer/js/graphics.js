@@ -34,6 +34,13 @@ window.GraphicsModule = (function() {
   const substitutionTeamSelect = document.getElementById('substitution-team');
   let substitutionTeams = {};
 
+  function setSubstitutionFeedback(message, state = '') {
+    substitutionFeedback.textContent = message;
+    substitutionFeedback.classList.toggle('is-error', state === 'error');
+    substitutionFeedback.classList.toggle('is-success', state === 'success');
+    substitutionFeedback.classList.toggle('is-visible', !!message);
+  }
+
   function init() {
     bindEvents();
     noticeType.dispatchEvent(new Event('change'));
@@ -43,7 +50,10 @@ window.GraphicsModule = (function() {
     document.getElementById('btn-add-substitution-player').addEventListener('click', () => addSubstitutionPlayer());
     document.getElementById('btn-show-substitutions').addEventListener('click', showSubstitutions);
     document.getElementById('btn-hide-substitutions').addEventListener('click', hideSubstitutions);
+    substitutionTeamSelect.addEventListener('change', () => substitutionTeamSelect.classList.remove('field-invalid'));
     addSubstitutionPlayer();
+    document.getElementById('substitution-display-mode').addEventListener('change', updateSubstitutionPlayerFields);
+    updateSubstitutionPlayerFields();
     window.bosAPI.graphics.getSubstitutions().then(state => {
       renderSubstitutionStatus(state);
     }).catch(() => {});
@@ -120,8 +130,19 @@ window.GraphicsModule = (function() {
       row.remove();
       if (!substitutionPlayers.children.length) addSubstitutionPlayer();
     });
+    row.querySelectorAll('input').forEach(input => input.addEventListener('input', () => input.classList.remove('field-invalid')));
     row.append(outgoing, exchange, incoming, remove);
     substitutionPlayers.appendChild(row);
+    updateSubstitutionPlayerFields();
+  }
+
+  function updateSubstitutionPlayerFields() {
+    const mode = document.getElementById('substitution-display-mode').value;
+    substitutionPlayers.querySelectorAll('.substitution-player-card').forEach(card => {
+      card.classList.toggle('single-field', mode !== 'both');
+      card.querySelector('.substitution-out-name, .substitution-in-name')?.classList.toggle('hidden', mode === 'number');
+      card.querySelector('.substitution-out-number, .substitution-in-number')?.classList.toggle('hidden', mode === 'name');
+    });
   }
 
   function getSubstitutionData() {
@@ -156,33 +177,48 @@ window.GraphicsModule = (function() {
 
   async function showSubstitutions() {
     const data = getSubstitutionData();
+    substitutionPlayers.querySelectorAll('.field-invalid').forEach(input => input.classList.remove('field-invalid'));
+    substitutionTeamSelect.classList.remove('field-invalid');
     const incompletePair = Array.from(substitutionPlayers.querySelectorAll('.substitution-pair-row')).some(row => {
-      const hasOut = row.querySelector('.substitution-out-name').value.trim() || row.querySelector('.substitution-out-number').value.trim();
-      const hasIn = row.querySelector('.substitution-in-name').value.trim() || row.querySelector('.substitution-in-number').value.trim();
-      return Boolean(hasOut) !== Boolean(hasIn);
+      const mode = document.getElementById('substitution-display-mode').value;
+      const outName = row.querySelector('.substitution-out-name').value.trim();
+      const outNumber = row.querySelector('.substitution-out-number').value.trim();
+      const inName = row.querySelector('.substitution-in-name').value.trim();
+      const inNumber = row.querySelector('.substitution-in-number').value.trim();
+      const hasOut = mode === 'both' ? !!(outName && outNumber) : mode === 'number' ? !!outNumber : !!outName;
+      const hasIn = mode === 'both' ? !!(inName && inNumber) : mode === 'number' ? !!inNumber : !!inName;
+      if (!outName && !outNumber && !inName && !inNumber) return false;
+      const markMissing = (direction, nameValue, numberValue) => {
+        if (mode !== 'number' && (!nameValue || mode === 'both' && !numberValue)) row.querySelector(`.substitution-${direction}-name`).classList.add('field-invalid');
+        if (mode !== 'name' && (!numberValue || mode === 'both' && !nameValue)) row.querySelector(`.substitution-${direction}-number`).classList.add('field-invalid');
+      };
+      if (!hasOut) markMissing('out', outName, outNumber);
+      if (!hasIn) markMissing('in', inName, inNumber);
+      return !hasOut || !hasIn;
     });
     if (incompletePair) {
-      substitutionFeedback.textContent = 'Complete both the outgoing and incoming player for each substitution.';
+      setSubstitutionFeedback('Complete both the outgoing and incoming player for each substitution.', 'error');
       return;
     }
     if (!data.team || !data.players.some(player => player.direction === 'in') || !data.players.some(player => player.direction === 'out')) {
-      substitutionFeedback.textContent = 'Enter a team and at least one player coming off and one coming on.';
+      if (!data.team) substitutionTeamSelect.classList.add('field-invalid');
+      setSubstitutionFeedback('Choose a team and enter at least one complete substitution.', 'error');
       return;
     }
     try {
       await window.bosAPI.graphics.showSubstitutions(data);
-      substitutionFeedback.textContent = 'Substitutions are live.';
+      setSubstitutionFeedback('Substitutions are live.', 'success');
     } catch (error) {
-      substitutionFeedback.textContent = error.message || 'Could not show substitutions.';
+      setSubstitutionFeedback(error.message || 'Could not show substitutions.', 'error');
     }
   }
 
   async function hideSubstitutions() {
     try {
       await window.bosAPI.graphics.hideSubstitutions();
-      substitutionFeedback.textContent = 'Substitutions hidden.';
+      setSubstitutionFeedback('Substitutions hidden.', 'success');
     } catch (error) {
-      substitutionFeedback.textContent = error.message || 'Could not hide substitutions.';
+      setSubstitutionFeedback(error.message || 'Could not hide substitutions.', 'error');
     }
   }
 
