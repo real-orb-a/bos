@@ -439,17 +439,11 @@ body {
 }
 
 .team-home .team-meta {
-  left: 8px;
-  right: 36px;
-  justify-content: flex-end;
-  transform: none;
+  justify-content: center;
 }
 
 .team-away .team-meta {
-  left: 36px;
-  right: 8px;
-  justify-content: flex-start;
-  transform: none;
+  justify-content: center;
 }
 
 .team-logo {
@@ -487,19 +481,21 @@ body {
 }
 
 .score-bug.expanded .team-meta {
-  max-width: calc(100% - 76px);
+  max-width: 100%;
 }
 
 .score-bug.expanded .team-home .team-meta {
-  left: 42px;
-  right: 38px;
-  justify-content: flex-end;
+  left: auto;
+  right: auto;
+  justify-content: center;
+  padding-left: 38px;
 }
 
 .score-bug.expanded .team-away .team-meta {
-  left: 38px;
-  right: 42px;
-  justify-content: flex-start;
+  left: auto;
+  right: auto;
+  justify-content: center;
+  padding-right: 38px;
 }
 
 .team-logo.has-logo {
@@ -507,16 +503,18 @@ body {
 }
 
 .team-meta {
-  position: absolute;
-  left: 50%;
+  position: relative;
+  left: auto;
+  right: auto;
+  flex: 1 1 0;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
   min-width: 0;
-  max-width: calc(100% - 44px);
+  max-width: 100%;
   padding: 0 4px;
-  transform: translateX(-50%);
+  transform: none;
   text-align: center;
   white-space: nowrap;
 }
@@ -544,6 +542,7 @@ body {
   font-weight: 800;
   letter-spacing: 0.8px;
   text-overflow: ellipsis;
+  text-align: center;
   text-transform: uppercase;
   opacity: 0;
   transform: translateX(-8px);
@@ -553,7 +552,7 @@ body {
 }
 
 .score-bug.expanded .team-name {
-  max-width: 100px;
+  max-width: 100%;
   font-size: 12px;
   opacity: 1;
   transform: translateX(0);
@@ -732,21 +731,21 @@ body {
 }
 
 .score-bug.volleyball-mode .team-home .team-meta {
+  left: auto;
+  right: auto;
+  flex: 1 1 0;
+  padding-left: 40px;
   justify-content: center;
   text-align: center;
 }
 
 .score-bug.volleyball-mode .team-away .team-meta {
+  left: auto;
+  right: auto;
+  flex: 1 1 0;
+  padding-right: 40px;
   justify-content: center;
   text-align: center;
-}
-
-.score-bug.volleyball-mode .team-home .team-meta {
-  right: 40px;
-}
-
-.score-bug.volleyball-mode .team-away .team-meta {
-  left: 40px;
 }
 
 .score-bug.expanded.volleyball-mode .team-score-wrapper {
@@ -759,13 +758,17 @@ body {
 }
 
 .score-bug.expanded.volleyball-mode .team-home .team-meta {
-  right: 46px;
+  left: auto;
+  right: auto;
+  padding-left: 46px;
   justify-content: center;
   text-align: center;
 }
 
 .score-bug.expanded.volleyball-mode .team-away .team-meta {
-  left: 46px;
+  left: auto;
+  right: auto;
+  padding-right: 46px;
   justify-content: center;
   text-align: center;
 }
@@ -1027,20 +1030,36 @@ body {
 }
 
 .offense-display {
+  position: absolute;
+  z-index: 3;
+  top: 100%;
+  left: 50%;
   display: flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  width: 62px;
+  padding: 2px 8px 3px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(251, 191, 36, .45);
+  border-top: 0;
+  border-radius: 0 0 4px 4px;
+  background: rgba(10, 14, 26, .96);
+  box-shadow: 0 5px 12px rgba(0, 0, 0, .35);
   color: #fbbf24;
-  font-size: 7px;
-  font-weight: 800;
-  letter-spacing: 0.5px;
+  pointer-events: none;
 }
+.score-bug.expanded .offense-display { width: 68px; }
 
 .offense-display:not(.hidden) {
-  margin-top: 1px;
+  animation: offense-tab-in .24s ease-out both;
 }
 
-.offense-display strong,
+.offense-display strong {
+  color: #fbbf24;
+  font: 700 12px 'JetBrains Mono', monospace;
+  letter-spacing: 0.2px;
+}
+
 .stoppage-display {
   color: #fbbf24;
   font: 700 11px 'JetBrains Mono', monospace;
@@ -1051,52 +1070,9 @@ body {
   display: none;
 }
 
-/* Offense timer slide-on banner: sits above the scores when the offense
-   timer is enabled (basketball/countdown). The period label rides just
-   beneath the timer as an add-on. */
-.offense-banner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  padding: 6px 10px 4px;
-  background: rgba(10, 14, 26, 0.96);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-  overflow: hidden;
-  height: 0;
-  opacity: 0;
-  transition: height 0.34s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.28s ease, border-color 0.2s ease;
-}
-.score-bug.offense-active .offense-banner {
-  height: auto;
-  min-height: 28px;
-  opacity: 1;
-  border-bottom-color: rgba(251, 191, 36, 0.5);
-}
-.offense-banner .offense-display {
-  flex-direction: row;
-  align-items: center;
-  gap: 7px;
-  color: #fbbf24;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.offense-banner .offense-display strong {
-  color: #fff;
-  font: 700 17px 'JetBrains Mono', monospace;
-  letter-spacing: 0.2px;
-}
-.offense-banner .period-display {
-  color: rgba(255, 255, 255, 0.55);
-  font-size: 8px;
-  font-weight: 800;
-  letter-spacing: 0.7px;
-  text-transform: uppercase;
-  white-space: nowrap;
+@keyframes offense-tab-in {
+  from { opacity: 0; transform: translate(-50%, -5px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
 }
 
 .score-pop {

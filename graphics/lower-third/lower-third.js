@@ -27,6 +27,7 @@
     // Reset positions and styles
     lt.className = 'lower-third';
     lt.classList.toggle('new-notice', data.noticeType === 'new');
+    lt.classList.toggle('custom-notice', data.noticeType === 'custom');
     lt.classList.add(data.position || 'bottom-left');
     if (data.style) lt.classList.add(`style-${data.style}`);
 

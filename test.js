@@ -33,9 +33,9 @@ const teamCatalog = loadTeamCatalog();
 if (teamCatalog.length < 2 || teamCatalog.some(team => !team.logo.startsWith('data:image/png;base64,'))) {
   throw new Error('Configured teams and bundled logos did not load.');
 }
-console.log('✓ Configured team names and bundled logos load from teams.json.');
+console.log('✓ Configured team names and bundled logos load from config/teams.json.');
 const inactiveTeamConfigPath = path.join(os.tmpdir(), `bos-inactive-team-${Date.now()}.json`);
-const inactiveTeamConfig = JSON.parse(fs.readFileSync(path.join(__dirname, 'teams.json'), 'utf8'));
+const inactiveTeamConfig = JSON.parse(fs.readFileSync(path.join(__dirname, 'config', 'teams.json'), 'utf8'));
 inactiveTeamConfig.teams.find(team => team.id === teamCatalog.at(-1).id).active = false;
 fs.writeFileSync(inactiveTeamConfigPath, JSON.stringify(inactiveTeamConfig));
 const activeOnlyCatalog = loadTeamCatalog(inactiveTeamConfigPath);
@@ -655,6 +655,21 @@ const assertClock = (label, cond) => {
 
 const noticePayload = graphics.lowerThird.show({ title: 'STYLE TEST', style: 'alert', duration: 0 });
 assertClock('lower-third requests always use standard style', noticePayload.data.style === 'standard');
+const customNoticePayload = graphics.lowerThird.show({
+  noticeType: 'custom',
+  title: 'CUSTOM HEADING',
+  subtitle: 'Custom supporting copy',
+  duration: 0
+});
+assertClock('custom notice type and heading/subtitle are preserved on air',
+  customNoticePayload.data.noticeType === 'custom' &&
+  customNoticePayload.data.title === 'CUSTOM HEADING' &&
+  customNoticePayload.data.subtitle === 'Custom supporting copy');
+graphics.showTopMessage({ title: 'TOP STATUS TEST', duration: 0 });
+assertClock('top message status is tracked separately from the bottom graphic',
+  graphics.messages.getQueueState().activeTop?.title === 'TOP STATUS TEST' &&
+  graphics.lowerThird.getState().currentData?.title === 'CUSTOM HEADING');
+graphics.hideTopMessage();
 assertClock('zero-duration message remains on air until explicitly hidden',
   graphics.lowerThird.getState().isVisible && graphics.lowerThird.getState().remainingSeconds === 0);
 assertClock('notice presets all use standard style',
@@ -672,6 +687,16 @@ score.updateTeams({ home: { name: 'GARNET' }, away: { name: 'TOPAZ' } });
 const queuedNotice = graphics.messages.enqueue({ title: 'QUEUED STYLE TEST', style: 'f1-banner', duration: 0 });
 assertClock('queued notices always use standard style', queuedNotice.style === 'standard');
 assertClock('queued message accepts zero duration for manual dismissal', queuedNotice.duration === 0);
+const queuedCustomNotice = graphics.messages.enqueue({
+  noticeType: 'custom',
+  title: 'QUEUED CUSTOM HEADING',
+  subtitle: 'Queued custom copy',
+  duration: 0
+});
+assertClock('custom notice type and copy survive the graphics queue',
+  queuedCustomNotice.noticeType === 'custom' &&
+  queuedCustomNotice.title === 'QUEUED CUSTOM HEADING' &&
+  queuedCustomNotice.subtitle === 'Queued custom copy');
 graphics.messages.clearQueue();
 graphics.lowerThird.hide();
 

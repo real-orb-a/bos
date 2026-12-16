@@ -28,9 +28,22 @@ window.SettingsModule = (function() {
   const cfgCelebrationDur = document.getElementById('cfg-celebration-dur');
   const cfgCaptureReplay = document.getElementById('cfg-capture-replay');
   const cfgReplaySourceId = document.getElementById('cfg-replay-source-id');
+  const cfgTheme = document.getElementById('cfg-theme');
+  const quickMessageEditor = document.getElementById('quick-message-editor');
+  const quickMessageStatus = document.getElementById('quick-message-save-status');
 
   function init() {
+    cfgTheme.value = localStorage.getItem('slc-theme') || 'dark';
+    applyTheme(cfgTheme.value);
+    cfgTheme.addEventListener('change', () => applyTheme(cfgTheme.value));
     bindEvents();
+  }
+
+  function applyTheme(theme) {
+    const selected = theme === 'light' ? 'light' : 'dark';
+    document.body.classList.toggle('theme-light', selected === 'light');
+    document.body.classList.toggle('theme-dark', selected === 'dark');
+    localStorage.setItem('slc-theme', selected);
   }
 
   function bindEvents() {
@@ -77,10 +90,21 @@ window.SettingsModule = (function() {
       renderReplaySources(sources);
     });
 
+    document.getElementById('btn-add-quick-message').addEventListener('click', () => {
+      const presets = collectQuickMessages();
+      presets.push({ id: `message-${crypto.randomUUID()}`, title: 'NEW MESSAGE', subtitle: '', duration: 5, position: 'bottom-left', color: '#eab308' });
+      renderQuickMessages(presets);
+      quickMessageEditor.lastElementChild?.scrollIntoView({ block: 'nearest' });
+    });
+    document.getElementById('btn-save-quick-messages').addEventListener('click', saveQuickMessages);
+
   }
 
   async function loadFormData() {
     try {
+      cfgTheme.value = localStorage.getItem('slc-theme') || 'dark';
+      await loadQuickMessages();
+      applyTheme(cfgTheme.value);
       const config = await window.bosAPI.config.get();
       if (!config) return;
 
@@ -111,6 +135,91 @@ window.SettingsModule = (function() {
       }
     } catch (e) {
       console.error('Failed to load settings:', e);
+    }
+  }
+
+  async function loadQuickMessages() {
+    try {
+      renderQuickMessages(await window.bosAPI.graphics.getCustomPresets());
+      quickMessageStatus.textContent = '';
+    } catch (error) {
+      quickMessageStatus.textContent = `Could not load quick messages: ${error.message}`;
+    }
+  }
+
+  function renderQuickMessages(presets) {
+    quickMessageEditor.replaceChildren();
+    presets.forEach(preset => {
+      const row = document.createElement('section');
+      row.className = 'quick-message-row';
+      row.dataset.id = preset.id;
+      const field = (labelText, type, value, key, options = {}) => {
+        const label = document.createElement('label');
+        label.textContent = labelText;
+        const input = document.createElement(type === 'select' ? 'select' : 'input');
+        if (type !== 'select') input.type = type;
+        input.dataset.field = key;
+        if (type === 'select') {
+          [['bottom-left', 'Bottom left'], ['bottom-center', 'Bottom centre'], ['bottom-right', 'Bottom right'], ['top-left', 'Top left'], ['top-center', 'Top centre'], ['top-right', 'Top right']].forEach(([v, title]) => {
+            const option = document.createElement('option'); option.value = v; option.textContent = title; input.appendChild(option);
+          });
+        }
+        input.value = value ?? options.fallback ?? '';
+        if (options.min !== undefined) input.min = options.min;
+        if (options.max !== undefined) input.max = options.max;
+        if (options.step !== undefined) input.step = options.step;
+        label.appendChild(input);
+        return label;
+      };
+      row.append(
+        field('BUTTON LABEL', 'text', preset.buttonTitle || preset.title, 'buttonTitle'),
+        field('HEADING', 'text', preset.title, 'title'),
+        field('BODY / SUBTITLE', 'text', preset.subtitle, 'subtitle'),
+        field('SECONDS (0 = PERSISTENT)', 'number', preset.duration, 'duration', { min: 0, max: 3600, step: 1 }),
+        field('POSITION', 'select', preset.position || 'bottom-left', 'position'),
+        field('ACCENT', 'color', preset.color || '#eab308', 'color')
+      );
+      const actions = document.createElement('div'); actions.className = 'quick-message-row-actions';
+      const duplicate = document.createElement('button'); duplicate.type = 'button'; duplicate.className = 'text-btn'; duplicate.textContent = 'DUPLICATE';
+      duplicate.addEventListener('click', () => {
+        const current = collectQuickMessages();
+        const copy = current.find(item => item.id === row.dataset.id);
+        if (copy) current.splice(current.indexOf(copy) + 1, 0, { ...copy, id: `message-${crypto.randomUUID()}`, buttonTitle: `${copy.buttonTitle} COPY` });
+        renderQuickMessages(current);
+      });
+      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'text-btn'; remove.textContent = 'DELETE';
+      remove.addEventListener('click', () => row.remove());
+      actions.append(duplicate, remove); row.appendChild(actions); quickMessageEditor.appendChild(row);
+    });
+  }
+
+  function collectQuickMessages() {
+    return Array.from(quickMessageEditor.querySelectorAll('.quick-message-row')).map(row => {
+      const value = key => row.querySelector(`[data-field="${key}"]`).value;
+      return {
+        id: row.dataset.id,
+        buttonTitle: value('buttonTitle').trim(),
+        title: value('title').trim(),
+        subtitle: value('subtitle').trim(),
+        duration: Number(value('duration')),
+        position: value('position'),
+        color: value('color')
+      };
+    });
+  }
+
+  async function saveQuickMessages() {
+    const saveButton = document.getElementById('btn-save-quick-messages');
+    saveButton.disabled = true;
+    quickMessageStatus.textContent = 'Saving…';
+    try {
+      await window.bosAPI.graphics.savePresets(collectQuickMessages());
+      quickMessageStatus.textContent = 'Quick messages saved.';
+      window.GraphicsModule?.refreshPresets();
+    } catch (error) {
+      quickMessageStatus.textContent = error.message || 'Could not save quick messages.';
+    } finally {
+      saveButton.disabled = false;
     }
   }
 

@@ -30,6 +30,7 @@
     // to top-center like the race-control banner.
     tm.className = 'top-message';
     tm.classList.toggle('new-notice', data.noticeType === 'new');
+    tm.classList.toggle('custom-notice', data.noticeType === 'custom');
     let pos = data.position || 'top-center';
     pos = pos.replace(/^bottom-/, 'top-');
     if (pos !== 'top-left' && pos !== 'top-center' && pos !== 'top-right') {

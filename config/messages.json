@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "presets": [
+    { "id": "under_review", "buttonTitle": "UNDER REVIEW", "title": "UNDER REVIEW", "subtitle": "DECISION PENDING", "style": "standard", "duration": 6, "position": "bottom-left", "color": "#eab308" },
+    { "id": "goal_check", "buttonTitle": "GOAL CHECK", "title": "GOAL CHECK", "subtitle": "POSSIBLE OFFSIDE", "style": "standard", "duration": 6, "position": "bottom-left", "color": "#eab308" },
+    { "id": "decision_confirmed", "buttonTitle": "DECISION CONFIRMED", "title": "DECISION CONFIRMED", "subtitle": "GOAL AWARDED", "style": "standard", "duration": 4, "position": "bottom-left", "color": "#eab308" },
+    { "id": "no_goal", "buttonTitle": "NO GOAL", "title": "NO GOAL", "subtitle": "DECISION OVERTURNED", "style": "standard", "duration": 5, "position": "bottom-left", "color": "#eab308" },
+    { "id": "match_delayed", "buttonTitle": "MATCH DELAYED", "title": "MATCH DELAYED", "subtitle": "WEATHER / SAFETY", "style": "standard", "duration": 8, "position": "bottom-left", "color": "#eab308" },
+    { "id": "resuming_shortly", "buttonTitle": "RESUMING SHORTLY", "title": "MATCH RESUMING SHORTLY", "subtitle": "PLAYERS ON PITCH", "style": "standard", "duration": 6, "position": "bottom-left", "color": "#eab308" },
+    { "id": "technical_difficulty", "buttonTitle": "TECHNICAL DIFFICULTY", "title": "TECHNICAL DIFFICULTY", "subtitle": "PLEASE STAND BY", "style": "standard", "duration": 8, "position": "bottom-left", "color": "#eab308" },
+    { "id": "half_time", "buttonTitle": "HALF TIME", "title": "HALF TIME", "subtitle": "INTERVAL REPORT", "style": "standard", "duration": 6, "position": "bottom-left", "color": "#eab308" }
+  ],
+  "timeoutPresets": [
+    { "id": "timeout_home", "buttonTitle": "TIMEOUT — {short}", "title": "TIMEOUT CALLED", "subtitle": "TIMEOUT CALLED BY {team}", "style": "standard", "duration": 6, "position": "bottom-center", "color": "" },
+    { "id": "timeout_away", "buttonTitle": "TIMEOUT — {short}", "title": "TIMEOUT CALLED", "subtitle": "TIMEOUT CALLED BY {team}", "style": "standard", "duration": 6, "position": "bottom-center", "color": "" }
+  ]
+}

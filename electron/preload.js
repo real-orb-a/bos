@@ -102,6 +102,7 @@ const api = {
     addAway: (amt) => ipcRenderer.invoke('score:addAway', amt),
     subtractAway: (amt) => ipcRenderer.invoke('score:subtractAway', amt),
     set: (scores) => ipcRenderer.invoke('score:set', scores),
+    undo: () => ipcRenderer.invoke('score:undo'),
     reset: () => ipcRenderer.invoke('score:reset'),
     updateTeams: (data) => ipcRenderer.invoke('score:updateTeams', data),
     onChanged: (callback) => {
@@ -154,8 +155,18 @@ const api = {
     hideLowerThird: () => ipcRenderer.invoke('graphics:hideLowerThird'),
     showTopMessage: (data) => ipcRenderer.invoke('graphics:showTopMessage', data),
     hideTopMessage: () => ipcRenderer.invoke('graphics:hideTopMessage'),
+    showSubstitutions: (data) => ipcRenderer.invoke('graphics:showSubstitutions', data),
+    hideSubstitutions: () => ipcRenderer.invoke('graphics:hideSubstitutions'),
+    getSubstitutions: () => ipcRenderer.invoke('graphics:getSubstitutions'),
+    onSubstitutionsChanged: (callback) => {
+      const cb = (_, state) => callback(state);
+      ipcRenderer.on('graphics:substitutionsChanged', cb);
+      return () => ipcRenderer.removeListener('graphics:substitutionsChanged', cb);
+    },
     getTopMessage: () => ipcRenderer.invoke('graphics:getTopMessage'),
     getPresets: () => ipcRenderer.invoke('graphics:getPresets'),
+    getCustomPresets: () => ipcRenderer.invoke('graphics:getCustomPresets'),
+    savePresets: (presets) => ipcRenderer.invoke('graphics:savePresets', presets),
     getQueue: () => ipcRenderer.invoke('graphics:getQueue'),
     enqueue: (item) => ipcRenderer.invoke('graphics:enqueue', item),
     dequeue: () => ipcRenderer.invoke('graphics:dequeue'),

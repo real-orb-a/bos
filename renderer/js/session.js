@@ -182,7 +182,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   tableTennisFormat.addEventListener('change', updateTableTennisSetup);
   updateTableTennisSetup();
 
-  // Athletics events setup — houses come from teams.json (active teams)
+  // Athletics events setup — houses come from config/teams.json (active teams)
   let athleticsEvents = [];
   let athleticsEditingResultId = null;
 
@@ -666,14 +666,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     const hasMatchClock = ['football', 'basketball', 'netball'].includes(session.modeId);
     const legacyMatchControls = document.querySelector('.col-match');
     const operatorWorkspace = document.querySelector('.operator-workspace');
+    const substitutionsPanel = document.getElementById('substitutions-panel');
     const athleticsDashboard = document.getElementById('athletics-dashboard');
     const athleticsSideRail = document.querySelector('.athletics-side-rail');
     if (isFootball) {
       document.getElementById('football-controls-slot').appendChild(legacyMatchControls);
+      document.getElementById('football-controls-slot').appendChild(substitutionsPanel);
     } else {
       operatorWorkspace.appendChild(legacyMatchControls);
       legacyMatchControls.classList.add('hidden');
+      document.getElementById('session-scoreboard').after(substitutionsPanel);
     }
+    substitutionsPanel.classList.toggle('hidden', isAthletics);
     legacyMatchControls.classList.toggle('hidden', !isFootball);
     document.querySelector('.col-replay').classList.add('hidden');
     document.getElementById('session-scoreboard').classList.toggle('hidden', isAthletics || isFootball);
@@ -849,6 +853,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function renderSession(session) {
     if (!session) return;
     currentSession = session;
+    document.dispatchEvent(new CustomEvent('slc:session-updated', { detail: session }));
     document.getElementById('session-ops-subtitle').textContent = session.competition.name;
     const titleInput = document.getElementById('session-title-input');
     if (document.activeElement !== titleInput) titleInput.value = session.competition.name;

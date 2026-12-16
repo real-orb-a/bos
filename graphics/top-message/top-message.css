@@ -147,6 +147,38 @@ body {
 .tm-body { color: #fff; font-size: 22px; font-weight: 700; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; }
 .top-message.new-notice .tm-title, .top-message.new-notice .tm-subtitle, .top-message.new-notice .tm-side { display: none !important; }
 
+/* Custom notice template: editable heading and supporting copy, without the side highlight. */
+.top-message.custom-notice .tm-banner {
+  width: min(900px, calc(100vw - 80px));
+  min-width: 0;
+  transform: none;
+  border: 0;
+  border-left: 7px solid var(--tm-accent, #38bdf8);
+  border-radius: 4px;
+  background: linear-gradient(110deg, rgba(8, 11, 20, .98), rgba(15, 19, 32, .94));
+}
+.top-message.custom-notice .tm-accent { display: none; }
+.top-message.custom-notice .tm-content {
+  width: 100%;
+  transform: none;
+  padding: 18px 24px;
+}
+.top-message.custom-notice .tm-text { gap: 7px; white-space: normal; }
+.top-message.custom-notice .tm-title {
+  font-size: 24px;
+  white-space: normal;
+}
+.top-message.custom-notice .tm-subtitle {
+  color: #fff;
+  font-size: 17px;
+  line-height: 1.4;
+  letter-spacing: .2px;
+  text-transform: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.top-message.custom-notice .tm-side { display: none; }
+
 /* Style accents (glow colour differs per style; layout is shared) */
 .top-message.style-alert .tm-banner {
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.7), 0 0 24px rgba(245, 158, 11, 0.28);

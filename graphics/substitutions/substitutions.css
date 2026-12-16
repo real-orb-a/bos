@@ -1,0 +1,154 @@
+@import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@700;800&family=Inter:wght@600;700;800;900&display=swap');
+
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { background: transparent; color: #fff; font-family: Inter, sans-serif; }
+
+.substitutions {
+  --accent: #eab308;
+  position: absolute;
+  right: 54px;
+  bottom: 54px;
+  width: min(760px, calc(100vw - 64px));
+  padding: 18px 22px 15px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.17);
+  border-left: 5px solid var(--accent);
+  background: linear-gradient(112deg, rgba(8,12,22,.78), rgba(16,22,34,.84) 62%, rgba(8,12,22,.78));
+  -webkit-backdrop-filter: blur(7px) saturate(1.15);
+  backdrop-filter: blur(7px) saturate(1.15);
+  box-shadow: 0 16px 42px rgba(0,0,0,.55);
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  clip-path: inset(0 0 0 0);
+  transition: opacity .24s ease, transform .42s cubic-bezier(.18,.8,.25,1), clip-path .48s cubic-bezier(.18,.8,.25,1);
+}
+.substitutions::before {
+  position: absolute;
+  z-index: 0;
+  top: -45%;
+  right: -15%;
+  width: 48%;
+  height: 190%;
+  background: linear-gradient(110deg, transparent, rgba(255,255,255,.035), transparent);
+  content: '';
+  transform: skewX(-18deg);
+  pointer-events: none;
+}
+.substitutions::after {
+  position: absolute;
+  z-index: 4;
+  inset: 0 auto 0 -45%;
+  width: 30%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.16), transparent);
+  content: '';
+  opacity: 0;
+  transform: skewX(-18deg);
+  pointer-events: none;
+}
+.substitutions.position-left { right: auto; left: 54px; }
+.substitutions.position-center { right: auto; left: 50%; transform: translateX(-50%); }
+.substitutions.hidden { opacity: 0; transform: translateY(18px) scale(.985); clip-path: inset(0 0 100% 0); pointer-events: none; }
+.substitutions.position-center.hidden { transform: translate(-50%, 18px) scale(.985); }
+.substitutions.is-entering::after { animation: panel-sweep .68s .12s ease-out both; }
+
+.heading {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255,255,255,.16);
+}
+.eyebrow {
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 2.4px;
+  text-transform: uppercase;
+}
+.team-heading { display: flex; min-width: 0; align-items: center; gap: 12px; }
+.team-logo { width: 38px; height: 38px; object-fit: contain; filter: drop-shadow(0 3px 8px rgba(0,0,0,.6)); }
+.team-logo.hidden { display: none; }
+h1 {
+  margin: 0;
+  overflow: hidden;
+  color: #fff;
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 1;
+  text-align: right;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.player-list { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
+.direction-group { display: grid; gap: 5px; }
+.phase-before-switch .out-group { order: 1; }
+.phase-before-switch .in-group { order: 2; }
+.phase-switching .in-group,
+.phase-after-switch .in-group { order: 1; }
+.phase-switching .out-group,
+.phase-after-switch .out-group { order: 2; }
+.phase-switching .in-group { animation: switch-in-group .72s cubic-bezier(.18,.8,.25,1) both; }
+.phase-switching .out-group { animation: switch-out-group .72s cubic-bezier(.18,.8,.25,1) both; }
+.direction-heading { margin: 0; font-size: 9px; font-weight: 900; letter-spacing: 1.8px; }
+.out-group .direction-heading { color: #fa5365; }
+.in-group .direction-heading { color: #31dc8a; }
+.direction-players { display: grid; gap: 5px; }
+.player-row {
+  display: flex;
+  min-width: 0;
+  min-height: 42px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 6px 12px;
+  border: 1px solid rgba(255,255,255,.08);
+  background: rgba(255,255,255,.045);
+  opacity: 1;
+}
+.player-row.out { border-left: 3px solid #fa5365; }
+.player-row.in { border-left: 3px solid #31dc8a; background: linear-gradient(100deg, rgba(49,220,138,.11), rgba(255,255,255,.04)); }
+.player-arrow {
+  display: inline-flex;
+  flex: 0 0 32px;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+}
+.player-arrow.out { color: #fa5365; }
+.player-arrow.in { color: #31dc8a; }
+.player-details { display: grid; min-width: 0; gap: 5px; }
+.player-identity { display: flex; min-width: 0; align-items: baseline; gap: 9px; }
+.number { flex: 0 0 auto; color: var(--accent); font-family: 'Chakra Petch', sans-serif; font-size: 19px; font-weight: 800; }
+.name { overflow: hidden; color: #fff; font-size: 14px; font-weight: 900; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.substitutions.is-entering .player-row { animation: row-intro .32s var(--row-delay, 0ms) ease-out both; }
+.remaining { position: relative; z-index: 1; margin-top: 10px; color: rgba(255,255,255,.65); font-size: 9px; font-weight: 900; letter-spacing: 1.8px; text-align: right; text-transform: uppercase; }
+.remaining.hidden { display: none; }
+
+@keyframes panel-sweep { 0% { left: -45%; opacity: 0; } 20% { opacity: 1; } 100% { left: 125%; opacity: 0; } }
+@keyframes switch-in-group { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes switch-out-group { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+@keyframes row-intro { from { opacity: 0; } to { opacity: 1; } }
+
+@media (max-width: 700px) {
+  .substitutions { right: 24px; bottom: 24px; width: calc(100vw - 48px); padding: 15px; }
+  .substitutions.position-left { left: 24px; right: auto; }
+  .substitutions.position-center { left: 50%; right: auto; }
+  .heading { min-height: 42px; }
+  .team-logo { width: 32px; height: 32px; }
+  h1 { font-size: 20px; }
+  .player-row { min-height: 40px; }
+  .player { min-height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

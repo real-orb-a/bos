@@ -25,7 +25,7 @@ class LowerThirdGraphicsController extends EventEmitter {
     this._clearTimers();
     this.isVisible = true;
     this.currentData = {
-      noticeType: data.noticeType === 'new' ? 'new' : 'old',
+      noticeType: ['new', 'custom'].includes(data.noticeType) ? data.noticeType : 'old',
       body: data.body || '',
       title,
       subtitle,

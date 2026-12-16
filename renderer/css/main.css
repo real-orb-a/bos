@@ -1,5 +1,58 @@
 @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap');
 
+/* Operator-only light palette; broadcast graphics use their own stylesheets. */
+body.theme-light {
+  --bg-app: #e9edf2;
+  --bg-panel: #f8fafc;
+  --bg-panel-hover: #edf1f5;
+  --bg-card: #ffffff;
+  --bg-input: #ffffff;
+  --border-color: rgba(15, 23, 42, 0.16);
+  --border-focus: #0369a1;
+  --text-main: #17212e;
+  --text-muted: #475569;
+  --text-dim: #64748b;
+  color-scheme: light;
+}
+
+body.theme-light .master-header,
+body.theme-light .card-panel,
+body.theme-light .modal-dialog,
+body.theme-light .slc-launch-panel,
+body.theme-light .panel-section,
+body.theme-light .session-context-banner {
+  background-color: var(--bg-panel);
+  color: var(--text-main);
+}
+
+body.theme-light .master-clock-container,
+body.theme-light .styled-input,
+body.theme-light .styled-select,
+body.theme-light input,
+body.theme-light select,
+body.theme-light textarea {
+  background-color: var(--bg-input);
+  color: var(--text-main);
+}
+
+body.theme-light .brand-title,
+body.theme-light .panel-header h2,
+body.theme-light .modal-header h2,
+body.theme-light .slc-launch-panel h1,
+body.theme-light .slc-launch-panel h2 {
+  color: var(--text-main);
+}
+
+body.theme-light .scene-pill,
+body.theme-light .transition-pill,
+body.theme-light .master-period-display,
+body.theme-light .tab-btn:not(.active) {
+  background-color: #e8edf3;
+  color: var(--text-muted);
+}
+
+body.theme-light .settings-hint { color: var(--text-muted); }
+
 :root {
   --bg-app: #080c14;
   --bg-panel: #0d121f;

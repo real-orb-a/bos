@@ -268,7 +268,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Avoid triggering when user is typing in an input
     const tag = e.target.tagName.toLowerCase();
-    if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) {
+      return;
+    }
+
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
+      e.preventDefault();
+      window.bosAPI.score.undo().catch(error => console.error('Score undo failed:', error));
       return;
     }
 
@@ -300,10 +306,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         position: 'bottom-left'
       });
     }
-    // H: Hide Lower Third
+    // H: Home score shortcut (hide lower-third remains available by button)
     else if (code === 'KeyH' && !e.defaultPrevented) {
       e.preventDefault();
-      window.bosAPI.graphics.hideLowerThird();
+      window.bosAPI.score.addHome(1);
+    }
+    else if (code === 'KeyA' && !e.defaultPrevented) {
+      e.preventDefault();
+      window.bosAPI.score.addAway(1);
     }
     // Space: Start/Pause Match Clock
     else if (code === 'Space' && !e.defaultPrevented) {

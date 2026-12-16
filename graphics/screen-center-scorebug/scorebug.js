@@ -7,15 +7,15 @@
   const awayNameEl = document.getElementById('away-name');
   const homeLogoEl = document.getElementById('home-logo');
   const awayLogoEl = document.getElementById('away-logo');
+  const homeTeamEl = document.getElementById('team-home');
+  const awayTeamEl = document.getElementById('team-away');
   const homeHouseSubtitleEl = document.getElementById('home-house-subtitle');
   const awayHouseSubtitleEl = document.getElementById('away-house-subtitle');
   const scorebug = document.getElementById('score-bug');
   const matchNameEl = document.getElementById('match-name');
   const clockEl = document.getElementById('clock-display');
   const periodEl = document.getElementById('period-display');
-  const offenseBannerEl = document.getElementById('offense-banner');
   const offenseClockEl = document.getElementById('offense-clock-display');
-  const periodBannerEl = document.getElementById('period-banner');
   const athleticsPanel = document.getElementById('athletics-standings');
   const athleticsCompetitionEl = document.getElementById('athletics-competition');
   const athleticsEventEl = document.getElementById('athletics-event-title');
@@ -37,9 +37,9 @@
   let relayRunnerIndexes = {};
   const teamData = { home: null, away: null };
 
-  const garnetBrand = { short: 'GAR', name: 'GARNET', logo: '../score/assets/houses/garnet.png' };
-  const emeraldBrand = { short: 'EME', name: 'EMERALD', logo: '../score/assets/houses/emerald.png' };
-  const topazBrand = { short: 'TOP', name: 'TOPAZ', logo: '../score/assets/houses/topaz.png' };
+  const garnetBrand = { short: 'GAR', name: 'GARNET', logo: '../../config/logos/garnet.png' };
+  const emeraldBrand = { short: 'EME', name: 'EMERALD', logo: '../../config/logos/emerald.png' };
+  const topazBrand = { short: 'TOP', name: 'TOPAZ', logo: '../../config/logos/topaz.png' };
   const houseBrands = {
     GARNET: garnetBrand, GAR: garnetBrand,
     EMERALD: emeraldBrand, EME: emeraldBrand,
@@ -89,6 +89,7 @@
   function setIdentity(elShort, elName, elLogo, data, isHome) {
     data = data && typeof data === 'object' ? data : { name: data };
     const side = isHome ? 'home' : 'away';
+    const teamEl = isHome ? homeTeamEl : awayTeamEl;
     const fallbackShort = isHome ? 'GAR' : 'TOP';
     const fallbackName = isHome ? 'GARNET' : 'TOPAZ';
     const fallbackLogo = isHome ? garnetBrand.logo : topazBrand.logo;
@@ -97,6 +98,10 @@
     const brand = resolveHouseBrand(houseName) || resolveHouseBrand(rawShort) || null;
     const houseShort = rawShort || brand?.short || fallbackShort;
     teamData[side] = { ...data, name: houseName, short: houseShort };
+    const primaryColor = data.primaryColor || data.color;
+    const fallbackColor = isHome ? '#e11d48' : '#eab308';
+    teamEl.style.setProperty('--team-color',
+      typeof primaryColor === 'string' && /^#[0-9a-f]{6}$/i.test(primaryColor) ? primaryColor : fallbackColor);
     const rawPlayerNames = sportScorebug?.mode && ['table-tennis', 'badminton'].includes(sportScorebug.mode)
       ? (isHome ? sportScorebug.homePlayers : sportScorebug.awayPlayers) : [];
     const playerNames = Array.isArray(rawPlayerNames) ? rawPlayerNames : [];
@@ -172,10 +177,8 @@
     if (!offense || typeof offense !== 'object') offense = {};
     const active = currentTimerMode === 'countdown' && offense.enabled === true && offense.active !== false;
     offenseClockEl.textContent = displayText(offense.seconds ?? offense.elapsedSeconds, '0');
-    offenseBannerEl.classList.toggle('hidden', !active);
+    document.getElementById('offense-display').classList.toggle('hidden', !active);
     scorebug.classList.toggle('offense-active', active);
-    periodEl.classList.toggle('hidden', active);
-    if (active) periodBannerEl.textContent = displayText(periodEl.textContent, '1ST');
   }
 
   function updateDisplay(data, anim = 'pop', changedTeam = null) {
@@ -216,11 +219,12 @@
     matchNameEl.textContent = displayText(name, '');
   }
 
-  function setExpanded(expanded, relayMode = athleticsRelayMode) {
-    athleticsExpanded = !!expanded;
+  function setExpanded(_expanded, relayMode = athleticsRelayMode) {
+    // The centre card is always the full layout, independent of the corner bug.
+    athleticsExpanded = true;
     if (['compact', 'expanded', 'team'].includes(relayMode)) athleticsRelayMode = relayMode;
-    scorebug.classList.toggle('expanded', !!expanded);
-    athleticsPanel.classList.toggle('expanded', !!expanded);
+    scorebug.classList.add('expanded');
+    athleticsPanel.classList.add('expanded');
     if (latestAthleticsStandings) applyAthleticsStandings(latestAthleticsStandings);
   }
 

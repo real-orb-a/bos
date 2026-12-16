@@ -4,6 +4,7 @@ class ScoreManager extends EventEmitter {
   constructor(configManager) {
     super();
     this.config = configManager;
+    this.undoStack = [];
     const teams = this.config.get('teams') || {};
     this.home = {
       name: teams.home?.name || 'GARNET',
@@ -35,6 +36,7 @@ class ScoreManager extends EventEmitter {
   addHome(amount = 1) {
     const prev = this.home.score;
     this.home.score = Math.max(0, this.home.score + amount);
+    this._rememberScore({ home: prev, away: this.away.score }, 'home');
     this._persist();
     this.emit('scoreChanged', { team: 'home', prev, current: this.home.score, state: this.getScore() });
     return this.getScore();
@@ -47,6 +49,7 @@ class ScoreManager extends EventEmitter {
   addAway(amount = 1) {
     const prev = this.away.score;
     this.away.score = Math.max(0, this.away.score + amount);
+    this._rememberScore({ home: this.home.score, away: prev }, 'away');
     this._persist();
     this.emit('scoreChanged', { team: 'away', prev, current: this.away.score, state: this.getScore() });
     return this.getScore();
@@ -61,6 +64,7 @@ class ScoreManager extends EventEmitter {
     const prevAway = this.away.score;
     this.home.score = Math.max(0, parseInt(homeScore, 10) || 0);
     this.away.score = Math.max(0, parseInt(awayScore, 10) || 0);
+    this._rememberScore({ home: prevHome, away: prevAway }, 'both');
     this._persist();
     this.emit('scoreChanged', {
       team: 'both',
@@ -73,6 +77,22 @@ class ScoreManager extends EventEmitter {
 
   resetScore() {
     return this.setScore(0, 0);
+  }
+
+  _rememberScore(previous, team) {
+    this.undoStack.push({ id: `score_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, team, previous, next: { home: this.home.score, away: this.away.score }, timestamp: Date.now() });
+    if (this.undoStack.length > 200) this.undoStack.shift();
+  }
+
+  undoLastScore() {
+    const action = this.undoStack.pop();
+    if (!action) return { undone: false, score: this.getScore() };
+    const current = { home: this.home.score, away: this.away.score };
+    this.home.score = action.previous.home;
+    this.away.score = action.previous.away;
+    this._persist();
+    this.emit('scoreChanged', { team: 'both', prev: current, current: action.previous, state: this.getScore(), undoOf: action.id });
+    return { undone: true, action, score: this.getScore() };
   }
 
   updateTeams(teamsData) {

@@ -20,8 +20,6 @@
   const stoppageEl = document.getElementById('stoppage-display');
   const offenseEl = document.getElementById('offense-display');
   const offenseClockEl = document.getElementById('offense-clock-display');
-  const offenseBannerEl = document.getElementById('offense-banner');
-  const periodBannerEl = document.getElementById('period-banner');
   const scorebug = document.getElementById('score-bug');
   const matchNameEl = document.getElementById('match-name');
   const homeHouseSubtitleEl = document.getElementById('home-house-subtitle');
@@ -43,9 +41,9 @@
   const relayTickerStates = new Map();
   let relayRunnerIndexes = {};
   const teamData = { home: null, away: null };
-  const garnetBrand = { short: 'GAR', name: 'GARNET', logo: 'assets/houses/garnet.png' };
-  const emeraldBrand = { short: 'EME', name: 'EMERALD', logo: 'assets/houses/emerald.png' };
-  const topazBrand = { short: 'TOP', name: 'TOPAZ', logo: 'assets/houses/topaz.png' };
+  const garnetBrand = { short: 'GAR', name: 'GARNET', logo: '../../config/logos/garnet.png' };
+  const emeraldBrand = { short: 'EME', name: 'EMERALD', logo: '../../config/logos/emerald.png' };
+  const topazBrand = { short: 'TOP', name: 'TOPAZ', logo: '../../config/logos/topaz.png' };
   const houseBrands = {
     GARNET: garnetBrand,
     GAR: garnetBrand,
@@ -126,7 +124,11 @@
       nameEl.textContent = brand?.name || name;
       houseSubtitleEl.classList.add('hidden');
     }
-    if (data.color) teamEl.style.setProperty('--team-color', data.color);
+    // The catalogue and persisted sessions call this primaryColor; ScoreManager
+    // currently also exposes it as color. Accept both and always reset the
+    // property so a previous team's accent cannot leak into a new identity.
+    const accent = validTeamColor(data.primaryColor || data.color, isHome ? '#e11d48' : '#eab308');
+    teamEl.style.setProperty('--team-color', accent);
 
     const logo = data.logo || brand?.logo || '';
     if (logo) {
@@ -137,6 +139,10 @@
       logoEl.classList.remove('has-logo');
     }
     logoEl.alt = `${brand?.name || name} logo`;
+  }
+
+  function validTeamColor(value, fallback) {
+    return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   }
 
   function updateDisplay(data, anim = 'pop', changedTeam = null) {
@@ -186,7 +192,6 @@
     }
     if (clock.period) {
       periodEl.textContent = clock.period.toUpperCase();
-      periodBannerEl.textContent = periodEl.textContent;
     }
     // Additional-time overlay: appears below the frozen clock and counts from 00:00.
     if (clock.inStoppage && clock.stoppageDisplay) {
@@ -200,14 +205,8 @@
   function applyOffense(offense) {
     const active = currentTimerMode === 'countdown' && offense.enabled === true;
     offenseEl.classList.toggle('hidden', !active);
-    offenseBannerEl.classList.toggle('hidden', !active);
     scorebug.classList.toggle('offense-active', active);
     offenseClockEl.textContent = offense.seconds ?? offense.elapsedSeconds ?? 0;
-    // When the offense banner is active, the period label moves into it
-    // (sitting below the timer as an add-on), so hide the standalone period
-    // display to avoid duplicating it.
-    periodEl.classList.toggle('hidden', active);
-    if (!active) periodBannerEl.textContent = periodEl.textContent;
   }
 
   function applySportScorebug(state) {

@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="css/session.css">
 </head>
 <body class="theme-dark">
+  <script>try { if (localStorage.getItem('slc-theme') === 'light') { document.body.classList.replace('theme-dark', 'theme-light'); } } catch (_) {}</script>
   <div class="slc-launch-screen" id="slc-launch-screen">
     <section class="slc-launch-panel" aria-labelledby="slc-launch-title">
       <div class="slc-launch-brand">
@@ -447,6 +448,66 @@
         </div>
       </div>
 
+      <div class="card-panel substitution-editor" id="substitutions-panel">
+        <div class="panel-header">
+          <h2>SUBSTITUTIONS</h2>
+          <div class="substitution-air-indicator">
+            <span class="panel-badge" id="substitution-live-status">READY</span>
+            <span id="substitution-live-timer">READY</span>
+          </div>
+        </div>
+        <p class="settings-hint">Pair each player coming off with the player coming on. The red and green arrows appear on the overlay.</p>
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label>TEAM</label>
+            <select id="substitution-team" class="styled-select">
+              <option value="">Choose a team…</option>
+            </select>
+          </div>
+          <div class="form-group flex-1">
+            <label>TEAM NAME STYLE</label>
+            <select id="substitution-team-name-style" class="styled-select">
+              <option value="long">LONG NAME</option>
+              <option value="short">SHORT NAME</option>
+            </select>
+          </div>
+          <div class="form-group flex-1">
+            <label>PLAYER DETAILS</label>
+            <select id="substitution-display-mode" class="styled-select">
+              <option value="both">NAME + JERSEY NUMBER</option>
+              <option value="name">NAME ONLY</option>
+              <option value="number">JERSEY NUMBER ONLY</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label>SUBSTITUTIONS REMAINING (OPTIONAL)</label>
+            <input id="substitution-remaining" class="styled-input" type="number" min="0" max="99" placeholder="Leave blank to hide">
+          </div>
+          <div class="form-group flex-1">
+            <label>ON-AIR DURATION (SEC, MIN 5; 0 = UNTIL HIDDEN)</label>
+            <input id="substitution-duration" class="styled-input" type="number" min="0" max="3600" value="5">
+          </div>
+          <div class="form-group flex-1">
+            <label>OVERLAY POSITION</label>
+            <select id="substitution-position" class="styled-select">
+              <option value="left">LEFT</option>
+              <option value="center">CENTER</option>
+              <option value="right" selected>RIGHT</option>
+            </select>
+          </div>
+        </div>
+        <div class="settings-hint">The selected team’s colour and logo are used automatically.</div>
+        <div id="substitution-player-list" class="substitution-player-list"></div>
+        <div class="button-row">
+          <button type="button" class="secondary-action-btn" id="btn-add-substitution-player">ADD SUBSTITUTION</button>
+          <button type="button" class="primary-action-btn" id="btn-show-substitutions">TAKE LIVE</button>
+          <button type="button" class="secondary-action-btn" id="btn-hide-substitutions">HIDE</button>
+        </div>
+        <div class="settings-hint" id="substitution-feedback" aria-live="polite"></div>
+      </div>
+
       <!-- Match Events Stream (Section 19) -->
       <div class="card-panel events-panel flex-1">
         <div class="panel-header">
@@ -469,13 +530,20 @@
           <span class="panel-badge">ON AIR GRAPHIC</span>
         </div>
 
-        <!-- Active Graphic Countdown (lower-third zone) -->
+        <!-- Independent on-air status for each message zone -->
         <div class="active-graphic-status" id="active-graphic-card">
           <div class="status-meta">
             <div class="status-title" id="active-lt-title">NO GRAPHIC ON AIR</div>
             <div class="status-timer" id="active-lt-timer">READY</div>
           </div>
-          <button class="btn-hide-active" id="btn-hide-lowerthird" title="Hotkey: H">HIDE</button>
+          <button class="btn-hide-active" id="btn-hide-lowerthird" title="Hide bottom message">HIDE BOTTOM</button>
+        </div>
+        <div class="active-graphic-status" id="active-top-graphic-card">
+          <div class="status-meta">
+            <div class="status-title" id="active-top-title">NO TOP MESSAGE ON AIR</div>
+            <div class="status-timer" id="active-top-timer">READY</div>
+          </div>
+          <button class="btn-hide-active" id="btn-hide-top-message" title="Hide top message">HIDE TOP</button>
         </div>
 
         <!-- Custom Message Inputs -->
@@ -485,19 +553,30 @@
             <select id="select-notice-type" class="styled-select">
               <option value="new">NEW NOTICE · BODY ONLY</option>
               <option value="old">OLD NOTICE · TITLE + DETAILS</option>
+              <option value="custom">CUSTOM NOTICE · HEADING + BODY</option>
             </select>
           </div>
-          <div class="form-group flex-1">
-            <label>SCREEN POSITION</label>
-            <select id="select-message-zone" class="styled-select">
-              <option value="bottom">BOTTOM MESSAGE</option>
-              <option value="top">TOP MESSAGE</option>
-            </select>
-          </div>
+        </div>
+        <div class="form-group">
+          <label>SCREEN POSITION</label>
+          <select id="select-message-zone" class="styled-select">
+            <option value="bottom">BOTTOM MESSAGE</option>
+            <option value="top">TOP MESSAGE</option>
+          </select>
         </div>
         <div class="form-group" id="new-notice-field">
           <label>NOTICE BODY</label>
           <textarea id="input-notice-body" class="styled-input notice-body-input" maxlength="2400" rows="4" placeholder="Type the notice shown on screen…"></textarea>
+        </div>
+        <div id="custom-notice-fields" class="hidden">
+          <div class="form-group">
+            <label>HEADING</label>
+            <input type="text" id="input-custom-heading" class="styled-input" maxlength="140" placeholder="e.g. IMPORTANT ANNOUNCEMENT">
+          </div>
+          <div class="form-group">
+            <label>BODY / SUBTITLE</label>
+            <textarea id="input-custom-subtitle" class="styled-input notice-body-input" maxlength="400" rows="3" placeholder="Add the supporting message…"></textarea>
+          </div>
         </div>
         <div id="old-notice-fields">
         <div class="form-group">
@@ -521,6 +600,8 @@
           <label>DURATION (SEC, 0 = UNTIL HIDDEN)</label>
           <input type="number" id="input-lt-duration" class="styled-input" value="5" min="0">
         </div>
+
+
         <div class="form-row">
           <div class="form-group flex-1">
             <label>POSITION</label>
@@ -543,7 +624,10 @@
 
         <!-- Quick Presets (Section 20 & 22) -->
         <div class="preset-section">
-          <label class="section-label">QUICK MESSAGES</label>
+          <div class="preset-section-heading">
+            <label class="section-label">QUICK MESSAGES</label>
+            <button type="button" class="text-btn" id="btn-edit-quick-messages">EDIT MESSAGES</button>
+          </div>
           <div class="preset-grid" id="preset-buttons-container">
             <!-- Dynamic Presets -->
           </div>
@@ -895,6 +979,10 @@
           <div class="preview-label">REPLAY OVERLAY (/graphics/replay/)</div>
           <iframe src="http://localhost:8088/graphics/replay/" id="iframe-replay" class="preview-iframe"></iframe>
         </div>
+        <div class="preview-item">
+          <div class="preview-label">SUBSTITUTIONS (/graphics/substitutions/)</div>
+          <iframe src="http://localhost:8088/graphics/substitutions/" id="iframe-substitutions" class="preview-iframe"></iframe>
+        </div>
       </div>
     </div>
   </div>
@@ -911,6 +999,8 @@
         <div class="modal-tabs">
           <button class="tab-btn active" data-tab="tab-obs">OBS WebSocket</button>
           <button class="tab-btn" data-tab="tab-workflow">Goal Automation</button>
+          <button class="tab-btn" data-tab="tab-appearance">Appearance</button>
+          <button class="tab-btn" data-tab="tab-messages">Quick Messages</button>
         </div>
 
         <!-- Tab: OBS -->
@@ -960,6 +1050,24 @@
             </div>
             <div id="cfg-replay-sources"></div>
           </div>
+        </div>
+
+        <div class="tab-pane" id="tab-appearance">
+          <div class="form-group">
+            <label for="cfg-theme">APPLICATION THEME</label>
+            <select id="cfg-theme" class="styled-select"><option value="dark">Dark</option><option value="light">Light</option></select>
+            <small class="settings-hint">Changes the operator interface only. Broadcast graphic colours are not affected.</small>
+          </div>
+        </div>
+
+        <div class="tab-pane" id="tab-messages">
+          <p class="settings-hint">Edit the buttons in Message Control → Quick Messages. A time of 0 keeps the graphic on air until you hide it.</p>
+          <div id="quick-message-editor" class="quick-message-editor"></div>
+          <div class="quick-message-editor-actions">
+            <button type="button" class="action-btn-secondary" id="btn-add-quick-message">ADD QUICK MESSAGE</button>
+            <button type="button" class="primary-action-btn" id="btn-save-quick-messages">SAVE QUICK MESSAGES</button>
+          </div>
+          <div id="quick-message-save-status" class="settings-hint" role="status"></div>
         </div>
 
         <!-- Tab: Goal Automation Workflow -->

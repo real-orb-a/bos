@@ -3,7 +3,11 @@ window.GraphicsModule = (function() {
   const activeGraphicCard = document.getElementById('active-graphic-card');
   const activeLtTitle = document.getElementById('active-lt-title');
   const activeLtTimer = document.getElementById('active-lt-timer');
+  const activeTopGraphicCard = document.getElementById('active-top-graphic-card');
+  const activeTopTitle = document.getElementById('active-top-title');
+  const activeTopTimer = document.getElementById('active-top-timer');
   const btnHideLowerthird = document.getElementById('btn-hide-lowerthird');
+  const btnHideTopMessage = document.getElementById('btn-hide-top-message');
 
   const inputLtTitle = document.getElementById('input-lt-title');
   const inputLtSubtitle = document.getElementById('input-lt-subtitle');
@@ -16,12 +20,19 @@ window.GraphicsModule = (function() {
   const noticeBody = document.getElementById('input-notice-body');
   const newNoticeField = document.getElementById('new-notice-field');
   const oldNoticeFields = document.getElementById('old-notice-fields');
+  const customNoticeFields = document.getElementById('custom-notice-fields');
+  const customHeading = document.getElementById('input-custom-heading');
+  const customSubtitle = document.getElementById('input-custom-subtitle');
 
   const btnShowLowerthird = document.getElementById('btn-show-lowerthird');
   const btnQueueLowerthird = document.getElementById('btn-queue-lowerthird');
   const presetContainer = document.getElementById('preset-buttons-container');
   const graphicsQueueList = document.getElementById('graphics-queue-list');
   const btnClearQueue = document.getElementById('btn-clear-queue');
+  const substitutionPlayers = document.getElementById('substitution-player-list');
+  const substitutionFeedback = document.getElementById('substitution-feedback');
+  const substitutionTeamSelect = document.getElementById('substitution-team');
+  let substitutionTeams = {};
 
   function init() {
     bindEvents();
@@ -29,14 +40,159 @@ window.GraphicsModule = (function() {
     loadPresets();
     loadQueue();
     listenIpc();
+    document.getElementById('btn-add-substitution-player').addEventListener('click', () => addSubstitutionPlayer());
+    document.getElementById('btn-show-substitutions').addEventListener('click', showSubstitutions);
+    document.getElementById('btn-hide-substitutions').addEventListener('click', hideSubstitutions);
+    addSubstitutionPlayer();
+    window.bosAPI.graphics.getSubstitutions().then(state => {
+      renderSubstitutionStatus(state);
+    }).catch(() => {});
+    window.bosAPI.graphics.onSubstitutionsChanged(renderSubstitutionStatus);
+    document.addEventListener('slc:session-updated', event => populateSubstitutionTeams(event.detail));
+    window.slcAPI.session.getState().then(state => populateSubstitutionTeams(state.activeSession)).catch(() => {});
     window.bosAPI.score.onTeamsUpdated(() => loadPresets());
+  }
+
+  function renderSubstitutionStatus(state) {
+    const live = document.getElementById('substitution-live-status');
+    const timer = document.getElementById('substitution-live-timer');
+    live.textContent = state?.active ? 'ON AIR' : 'READY';
+    live.classList.toggle('is-live', !!state?.active);
+    timer.textContent = !state?.active ? 'READY'
+      : Number(state.data?.duration) === 0 ? 'UNTIL HIDDEN'
+        : `${Math.max(0, Number(state.remainingSeconds) || 0)}s REMAINING`;
+  }
+
+  function populateSubstitutionTeams(session) {
+    substitutionTeams = session?.teams && typeof session.teams === 'object' ? session.teams : {};
+    const previous = substitutionTeamSelect.value;
+    substitutionTeamSelect.replaceChildren();
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = Object.keys(substitutionTeams).length ? 'Choose a team…' : 'No active teams';
+    substitutionTeamSelect.appendChild(placeholder);
+    ['home', 'away'].forEach(side => {
+      const rawTeam = substitutionTeams[side];
+      if (!rawTeam) return;
+      const team = typeof rawTeam === 'string' ? { name: rawTeam } : rawTeam;
+      if (!team.name) return;
+      const option = document.createElement('option');
+      option.value = side;
+      option.textContent = `${side.toUpperCase()} · ${team.name}`;
+      substitutionTeamSelect.appendChild(option);
+    });
+    substitutionTeamSelect.disabled = substitutionTeamSelect.options.length < 2;
+    if (previous && substitutionTeams[previous]) substitutionTeamSelect.value = previous;
+  }
+
+  function addSubstitutionPlayer() {
+    if (substitutionPlayers.children.length >= 15) return;
+    const row = document.createElement('div');
+    row.className = 'substitution-pair-row';
+    const makePlayer = (direction, label) => {
+      const card = document.createElement('div');
+      card.className = `substitution-player-card ${direction}`;
+      const heading = document.createElement('strong');
+      heading.textContent = label;
+      const nameInput = document.createElement('input');
+      nameInput.className = `styled-input substitution-${direction}-name`;
+      nameInput.maxLength = 80;
+      nameInput.placeholder = 'Player name';
+      nameInput.setAttribute('aria-label', `${label} player name`);
+      const numberInput = document.createElement('input');
+      numberInput.className = `styled-input substitution-${direction}-number`;
+      numberInput.maxLength = 8;
+      numberInput.placeholder = 'Jersey #';
+      numberInput.setAttribute('aria-label', `${label} jersey number`);
+      card.append(heading, nameInput, numberInput);
+      return card;
+    };
+    const outgoing = makePlayer('out', '↓  PLAYER SUBBING OUT');
+    const incoming = makePlayer('in', '↑  PLAYER SUBBING IN');
+    const exchange = document.createElement('div');
+    exchange.className = 'substitution-pair-arrows';
+    exchange.innerHTML = '<span class="sub-arrow out-arrow" aria-label="Player going off">↓</span><span class="sub-arrow in-arrow" aria-label="Player coming on">↑</span>';
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'text-btn';
+    remove.textContent = 'REMOVE';
+    remove.addEventListener('click', () => {
+      row.remove();
+      if (!substitutionPlayers.children.length) addSubstitutionPlayer();
+    });
+    row.append(outgoing, exchange, incoming, remove);
+    substitutionPlayers.appendChild(row);
+  }
+
+  function getSubstitutionData() {
+    const selectedTeam = substitutionTeams[substitutionTeamSelect.value];
+    const team = typeof selectedTeam === 'string' ? { name: selectedTeam } : selectedTeam;
+    const teamNameStyle = document.getElementById('substitution-team-name-style').value;
+    const longName = team?.name || '';
+    const shortName = team?.shortName || team?.short || longName.slice(0, 3).toUpperCase();
+    return {
+      team: teamNameStyle === 'short' ? shortName : longName,
+      displayMode: document.getElementById('substitution-display-mode').value,
+      remaining: document.getElementById('substitution-remaining').value,
+      color: team?.primaryColor || team?.color || '#eab308',
+      logo: team?.logo || '',
+      position: document.getElementById('substitution-position').value,
+      duration: Math.max(0, Math.min(3600, Number.parseInt(document.getElementById('substitution-duration').value, 10) || 0)),
+      players: Array.from(substitutionPlayers.querySelectorAll('.substitution-pair-row')).flatMap(row => {
+        const out = {
+          direction: 'out',
+          name: row.querySelector('.substitution-out-name').value.trim(),
+          number: row.querySelector('.substitution-out-number').value.trim()
+        };
+        const incoming = {
+          direction: 'in',
+          name: row.querySelector('.substitution-in-name').value.trim(),
+          number: row.querySelector('.substitution-in-number').value.trim()
+        };
+        return [out, incoming].filter(player => player.name || player.number);
+      })
+    };
+  }
+
+  async function showSubstitutions() {
+    const data = getSubstitutionData();
+    const incompletePair = Array.from(substitutionPlayers.querySelectorAll('.substitution-pair-row')).some(row => {
+      const hasOut = row.querySelector('.substitution-out-name').value.trim() || row.querySelector('.substitution-out-number').value.trim();
+      const hasIn = row.querySelector('.substitution-in-name').value.trim() || row.querySelector('.substitution-in-number').value.trim();
+      return Boolean(hasOut) !== Boolean(hasIn);
+    });
+    if (incompletePair) {
+      substitutionFeedback.textContent = 'Complete both the outgoing and incoming player for each substitution.';
+      return;
+    }
+    if (!data.team || !data.players.some(player => player.direction === 'in') || !data.players.some(player => player.direction === 'out')) {
+      substitutionFeedback.textContent = 'Enter a team and at least one player coming off and one coming on.';
+      return;
+    }
+    try {
+      await window.bosAPI.graphics.showSubstitutions(data);
+      substitutionFeedback.textContent = 'Substitutions are live.';
+    } catch (error) {
+      substitutionFeedback.textContent = error.message || 'Could not show substitutions.';
+    }
+  }
+
+  async function hideSubstitutions() {
+    try {
+      await window.bosAPI.graphics.hideSubstitutions();
+      substitutionFeedback.textContent = 'Substitutions hidden.';
+    } catch (error) {
+      substitutionFeedback.textContent = error.message || 'Could not hide substitutions.';
+    }
   }
 
   function bindEvents() {
     noticeType.addEventListener('change', () => {
       const isNew = noticeType.value === 'new';
+      const isCustom = noticeType.value === 'custom';
       newNoticeField.classList.toggle('hidden', !isNew);
-      oldNoticeFields.classList.toggle('hidden', isNew);
+      oldNoticeFields.classList.toggle('hidden', isNew || isCustom);
+      customNoticeFields.classList.toggle('hidden', !isCustom);
     });
     btnShowLowerthird.addEventListener('click', () => {
       showCurrentMessage();
@@ -44,6 +200,9 @@ window.GraphicsModule = (function() {
 
     btnHideLowerthird.addEventListener('click', () => {
       window.bosAPI.graphics.hideLowerThird();
+    });
+
+    btnHideTopMessage.addEventListener('click', () => {
       window.bosAPI.graphics.hideTopMessage();
     });
 
@@ -56,17 +215,26 @@ window.GraphicsModule = (function() {
       window.bosAPI.graphics.clearQueue();
     });
 
+    document.getElementById('btn-edit-quick-messages').addEventListener('click', () => {
+      document.getElementById('btn-open-settings').click();
+      document.querySelector('.tab-btn[data-tab="tab-messages"]')?.click();
+    });
+
   }
 
   function getFormData() {
-    const isNew = noticeType.value === 'new';
+    const type = noticeType.value;
+    const isNew = type === 'new';
+    const isCustom = type === 'custom';
     const zone = messageZone.value;
     return {
-      noticeType: isNew ? 'new' : 'old',
+      noticeType: type,
       body: isNew ? noticeBody.value.trim() : '',
-      title: isNew ? '' : (inputLtTitle.value.trim() || 'MESSAGE'),
-      subtitle: inputLtSubtitle.value.trim(),
-      value: inputLtValue.value.trim(),
+      title: isNew ? '' : isCustom
+        ? (customHeading.value.trim() || 'MESSAGE')
+        : (inputLtTitle.value.trim() || 'MESSAGE'),
+      subtitle: isCustom ? customSubtitle.value.trim() : inputLtSubtitle.value.trim(),
+      value: isCustom ? '' : inputLtValue.value.trim(),
       duration: Math.max(0, parseInt(inputLtDuration.value, 10) || 0),
       position: zone === 'top' ? `top-${selectLtPosition.value.replace('bottom-', '')}` : selectLtPosition.value,
       style: 'standard',
@@ -77,11 +245,10 @@ window.GraphicsModule = (function() {
   function showCurrentMessage() {
     const data = getFormData();
     if (data.noticeType === 'new' && !data.body) return;
+    if (data.noticeType === 'custom' && data.title === 'MESSAGE' && !data.subtitle) return;
     if (messageZone.value === 'top') {
-      window.bosAPI.graphics.hideLowerThird();
       window.bosAPI.graphics.showTopMessage(data);
     } else {
-      window.bosAPI.graphics.hideTopMessage();
       window.bosAPI.graphics.showLowerThird(data);
     }
   }
@@ -104,6 +271,11 @@ window.GraphicsModule = (function() {
           inputLtTitle.value = p.title;
           inputLtSubtitle.value = p.subtitle || '';
           inputLtDuration.value = p.duration;
+          if (p.position) {
+            const isTopPosition = p.position.startsWith('top-');
+            messageZone.value = isTopPosition ? 'top' : 'bottom';
+            selectLtPosition.value = `bottom-${p.position.replace(/^(top|bottom)-/, '')}`;
+          }
           // Immediately show preset on air
           const data = {
             title: p.title,
@@ -111,20 +283,15 @@ window.GraphicsModule = (function() {
             duration: p.duration,
             style: 'standard',
             noticeType: 'old',
-            position: messageZone.value === 'top' ? `top-${selectLtPosition.value.replace('bottom-', '')}` : selectLtPosition.value,
-            color: inputLtColor.value || '#eab308'
+            position: p.position || (messageZone.value === 'top' ? `top-${selectLtPosition.value.replace('bottom-', '')}` : selectLtPosition.value),
+            color: p.color || inputLtColor.value || '#eab308'
           };
           noticeType.value = 'old';
           noticeType.dispatchEvent(new Event('change'));
           inputLtTitle.value = p.title;
           inputLtSubtitle.value = p.subtitle || '';
-          if (messageZone.value === 'top') {
-            window.bosAPI.graphics.hideLowerThird();
-            window.bosAPI.graphics.showTopMessage(data);
-          } else {
-            window.bosAPI.graphics.hideTopMessage();
-            window.bosAPI.graphics.showLowerThird(data);
-          }
+          if (data.position.startsWith('top-')) window.bosAPI.graphics.showTopMessage(data);
+          else window.bosAPI.graphics.showLowerThird(data);
         });
         presetContainer.appendChild(btn);
       });
@@ -156,6 +323,19 @@ window.GraphicsModule = (function() {
       activeGraphicCard.classList.remove('on-air');
       activeLtTitle.textContent = 'NO GRAPHIC ON AIR';
       activeLtTimer.textContent = 'READY';
+    }
+
+    const activeTop = queueState.activeTop;
+    if (activeTop) {
+      activeTopGraphicCard.classList.add('on-air');
+      activeTopTitle.textContent = `TOP: ${activeTop.title}`;
+      activeTopTimer.textContent = activeTop.duration > 0
+        ? `${String(activeTop.remainingSeconds).padStart(2, '0')}s REMAINING`
+        : 'ON AIR UNTIL HIDDEN';
+    } else {
+      activeTopGraphicCard.classList.remove('on-air');
+      activeTopTitle.textContent = 'NO TOP MESSAGE ON AIR';
+      activeTopTimer.textContent = 'READY';
     }
 
     // Queued items
@@ -197,5 +377,5 @@ window.GraphicsModule = (function() {
     });
   }
 
-  return { init, showCurrentMessage };
+  return { init, showCurrentMessage, refreshPresets: loadPresets };
 })();

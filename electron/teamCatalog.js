@@ -3,22 +3,40 @@ const path = require('path');
 
 const MAX_TEAMS = 16;
 const MAX_LOGO_BYTES = 750 * 1024;
-const CONFIG_PATH = path.join(__dirname, '..', 'teams.json');
 const APP_ROOT = path.resolve(__dirname, '..');
+const CONFIG_PATH = path.join(APP_ROOT, 'config', 'teams.json');
+const LEGACY_CONFIG_PATH = path.join(APP_ROOT, 'teams.json');
+
+function resolveCatalogPath(configPath) {
+  if (configPath) return configPath;
+  if (fs.existsSync(CONFIG_PATH)) return CONFIG_PATH;
+  // Keep a root-level legacy catalogue as a recovery copy after migrating it.
+  if (fs.existsSync(LEGACY_CONFIG_PATH)) {
+    fs.mkdirSync(path.dirname(CONFIG_PATH), { recursive: true });
+    try {
+      fs.copyFileSync(LEGACY_CONFIG_PATH, CONFIG_PATH, fs.constants.COPYFILE_EXCL);
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
+    return CONFIG_PATH;
+  }
+  return CONFIG_PATH;
+}
 
 function fail(message) {
   throw new Error(`[TeamCatalog] ${message}`);
 }
 
-function loadTeamCatalog(configPath = CONFIG_PATH) {
+function loadTeamCatalog(configPath) {
+  configPath = resolveCatalogPath(configPath);
   let source;
   try {
     source = JSON.parse(fs.readFileSync(configPath, 'utf8'));
   } catch (error) {
-    fail(`Could not read teams.json: ${error.message}`);
+    fail(`Could not read config/teams.json: ${error.message}`);
   }
   if (!source || !Array.isArray(source.teams) || source.teams.length < 2 || source.teams.length > MAX_TEAMS) {
-    fail(`teams.json must define between 2 and ${MAX_TEAMS} teams.`);
+    fail(`config/teams.json must define between 2 and ${MAX_TEAMS} teams.`);
   }
 
   const ids = new Set();
@@ -40,7 +58,13 @@ function loadTeamCatalog(configPath = CONFIG_PATH) {
     }
     if (typeof team.logo !== 'string' || !team.logo.trim()) fail(`Team ${name} must define a logo path.`);
 
-    const logoPath = path.resolve(APP_ROOT, team.logo);
+    let logoPath = path.resolve(APP_ROOT, team.logo);
+    // Older catalogues referenced the former graphics asset locations. Keep
+    // them working after the bundled logos move into config/logos/.
+    if (!fs.existsSync(logoPath)) {
+      const relocatedLogo = path.join(APP_ROOT, 'config', 'logos', path.basename(team.logo));
+      if (fs.existsSync(relocatedLogo)) logoPath = relocatedLogo;
+    }
     if (!logoPath.startsWith(`${APP_ROOT}${path.sep}`)) fail(`Team ${name} logo must be inside the application folder.`);
     const extension = path.extname(logoPath).toLowerCase();
     const mimeType = extension === '.png' ? 'image/png'
@@ -68,7 +92,7 @@ function loadTeamCatalog(configPath = CONFIG_PATH) {
     };
   });
   const activeTeams = teams.filter(team => team.active);
-  if (activeTeams.length < 2) fail('teams.json must have at least 2 active teams.');
+  if (activeTeams.length < 2) fail('config/teams.json must have at least 2 active teams.');
   return activeTeams;
 }
 

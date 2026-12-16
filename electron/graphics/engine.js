@@ -21,7 +21,7 @@ class GraphicsEngine extends EventEmitter {
     this.scoreGraphics = new ScoreGraphicsController(scoreManager, matchEngine);
     this.goalGraphics = new GoalGraphicsController(configManager);
     this.lowerThird = new LowerThirdGraphicsController(configManager);
-    this.messages = new MessagesManager();
+    this.messages = new MessagesManager(configManager);
     this.queueProcessing = false;
 
     this.httpServer = null;
@@ -54,6 +54,11 @@ class GraphicsEngine extends EventEmitter {
     this.athleticsStandings = { active: false, event: null, houses: [] };
     this.topMessageActive = false;
     this.topMessageData = null;
+    this.substitutionOverlayActive = false;
+    this.substitutionOverlayData = null;
+    this.substitutionOverlayTimer = null;
+    this.substitutionRemainingSeconds = 0;
+    this.topMessageTimer = null;
 
     // Pending score animation requested by a workflow before the score changes,
     // so the scoreChanged listener broadcasts a single clean animation event.
@@ -389,6 +394,7 @@ class GraphicsEngine extends EventEmitter {
               <li><a href="/graphics/goal/" target="_blank">Goal Celebration (/graphics/goal/)</a></li>
               <li><a href="/graphics/lower-third/" target="_blank">Lower Third & F1 Review (/graphics/lower-third/)</a></li>
               <li><a href="/graphics/top-message/" target="_blank">Top Message (/graphics/top-message/)</a></li>
+              <li><a href="/graphics/substitutions/" target="_blank">Substitutions (/graphics/substitutions/)</a></li>
               <li><a href="/graphics/replay/" target="_blank">Replay Overlay (/graphics/replay/)</a></li>
               <li><a href="/remote/" target="_blank">Key-Protected Browser Remote (/remote/)</a></li>
             </ul>
@@ -454,6 +460,9 @@ class GraphicsEngine extends EventEmitter {
         topMessage: {
           active: this.topMessageActive,
           data: this.topMessageData
+        },
+        substitutions: {
+          ...this.getSubstitutionsState()
         },
         offense: this.matchEngine.getOffenseClockState(),
         replayOverlay: {
@@ -858,6 +867,10 @@ class GraphicsEngine extends EventEmitter {
   // ---- Top message (an upper-third mirror of the lower third) ----
 
   showTopMessage(data = {}) {
+    if (this.topMessageTimer) {
+      clearInterval(this.topMessageTimer);
+      this.topMessageTimer = null;
+    }
     this.topMessageActive = true;
     this.topMessageData = {
       ...data,
@@ -872,17 +885,101 @@ class GraphicsEngine extends EventEmitter {
       color: data.color || this.config.get('graphics.lowerThirdColor') || '',
       timestamp: Date.now()
     };
+    const duration = Number(this.topMessageData.duration);
+    this.messages.activeTopGraphic = {
+      title: this.topMessageData.title,
+      duration: Number.isFinite(duration) ? Math.max(0, duration) : 0,
+      remainingSeconds: Number.isFinite(duration) ? Math.max(0, duration) : 0
+    };
     this.broadcast({
       type: 'TOP_MESSAGE_SHOW',
       data: this.topMessageData
     });
+    this.emit('queueUpdated', this.messages.getQueueState());
+    if (this.messages.activeTopGraphic.duration > 0) {
+      this.topMessageTimer = setInterval(() => {
+        if (!this.messages.activeTopGraphic) return;
+        this.messages.activeTopGraphic.remainingSeconds--;
+        this.emit('queueUpdated', this.messages.getQueueState());
+        if (this.messages.activeTopGraphic.remainingSeconds <= 0) this.hideTopMessage();
+      }, 1000);
+    }
     return this.topMessageData;
   }
 
   hideTopMessage() {
+    if (this.topMessageTimer) {
+      clearInterval(this.topMessageTimer);
+      this.topMessageTimer = null;
+    }
     this.topMessageActive = false;
     this.topMessageData = null;
+    this.messages.activeTopGraphic = null;
     this.broadcast({ type: 'TOP_MESSAGE_HIDE', timestamp: Date.now() });
+    this.emit('queueUpdated', this.messages.getQueueState());
+  }
+
+  showSubstitutions(data = {}) {
+    if (this.substitutionOverlayTimer) {
+      clearInterval(this.substitutionOverlayTimer);
+      this.substitutionOverlayTimer = null;
+    }
+    const players = Array.isArray(data.players) ? data.players.slice(0, 30).map(player => ({
+      direction: player?.direction === 'out' ? 'out' : 'in',
+      name: String(player?.name || '').trim().slice(0, 80),
+      number: String(player?.number || '').trim().slice(0, 8)
+    })).filter(player => player.name || player.number) : [];
+    const requestedDuration = Number(data.duration);
+    const normalizedDuration = Number.isFinite(requestedDuration) ? Math.max(0, Math.min(3600, Math.floor(requestedDuration))) : 5;
+    const duration = normalizedDuration === 0 ? 0 : Math.max(5, normalizedDuration);
+    this.substitutionOverlayData = {
+      team: String(data.team || 'TEAM').trim().slice(0, 60) || 'TEAM',
+      players,
+      displayMode: ['name', 'number', 'both'].includes(data.displayMode) ? data.displayMode : 'both',
+      remaining: data.remaining === '' || data.remaining === null || data.remaining === undefined
+        ? '' : Math.max(0, Math.min(99, Number.parseInt(data.remaining, 10) || 0)),
+      color: /^#[0-9a-f]{6}$/i.test(data.color || '') ? data.color : '#eab308',
+      logo: typeof data.logo === 'string' && /^data:image\/(png|jpeg|svg\+xml);base64,[\w+/=]+$/.test(data.logo) && data.logo.length <= 1024 * 1024 ? data.logo : '',
+      position: ['left', 'center', 'right'].includes(data.position) ? data.position : 'right',
+      duration
+    };
+    this.substitutionOverlayActive = true;
+    this.substitutionRemainingSeconds = duration;
+    this.broadcast({ type: 'SUBSTITUTIONS_SHOW', data: this.substitutionOverlayData });
+    this._notifySubstitutionsChanged();
+    if (duration > 0) {
+      this.substitutionOverlayTimer = setInterval(() => {
+        this.substitutionRemainingSeconds = Math.max(0, this.substitutionRemainingSeconds - 1);
+        this.broadcast({ type: 'SUBSTITUTIONS_TICK', remainingSeconds: this.substitutionRemainingSeconds });
+        this._notifySubstitutionsChanged();
+        if (this.substitutionRemainingSeconds <= 0) this.hideSubstitutions();
+      }, 1000);
+    }
+    return this.substitutionOverlayData;
+  }
+
+  hideSubstitutions() {
+    if (this.substitutionOverlayTimer) {
+      clearInterval(this.substitutionOverlayTimer);
+      this.substitutionOverlayTimer = null;
+    }
+    this.substitutionOverlayActive = false;
+    this.substitutionOverlayData = null;
+    this.substitutionRemainingSeconds = 0;
+    this.broadcast({ type: 'SUBSTITUTIONS_HIDE' });
+    this._notifySubstitutionsChanged();
+  }
+
+  getSubstitutionsState() {
+    return {
+      active: this.substitutionOverlayActive,
+      data: this.substitutionOverlayData,
+      remainingSeconds: this.substitutionOverlayActive ? this.substitutionRemainingSeconds : 0
+    };
+  }
+
+  _notifySubstitutionsChanged() {
+    this.emit('substitutionsChanged', this.getSubstitutionsState());
   }
 
   showReplayOverlay(data) {

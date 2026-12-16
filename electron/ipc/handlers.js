@@ -24,6 +24,21 @@ function registerIpcHandlers({
     }
   };
   const graphicsSessionName = session => session.competition.name;
+  const applySessionTeamBranding = session => {
+    if (!session.teams) return;
+    const currentTeams = scoreManager.getScore();
+    const scoreTeam = team => ({
+      ...team,
+      short: team.name.toLocaleLowerCase() === 'garnet' ? 'GAR'
+        : team.name.toLocaleLowerCase() === 'emerald' ? 'EME'
+          : team.name.toLocaleLowerCase() === 'topaz' ? 'TOP' : team.shortName || team.short,
+      color: team.primaryColor || team.color
+    });
+    scoreManager.updateTeams({
+      home: { ...currentTeams.home, ...scoreTeam(session.teams.home) },
+      away: { ...currentTeams.away, ...scoreTeam(session.teams.away) }
+    });
+  };
 
   ipcMain.handle('teams:getCatalog', () => loadTeamCatalog());
   ipcMain.handle('session:getState', () => sessionManager.getState());
@@ -61,20 +76,7 @@ function registerIpcHandlers({
       athleticsEvents: data.mode === 'athletics' ? data.athleticsEvents : undefined
     });
     graphicsEngine.setScorebugMatchName(graphicsSessionName(session));
-    if (session.teams) {
-      const currentTeams = scoreManager.getScore();
-      const scoreTeam = team => ({
-        ...team,
-        short: team.name.toLocaleLowerCase() === 'garnet' ? 'GAR'
-          : team.name.toLocaleLowerCase() === 'emerald' ? 'EME'
-            : team.name.toLocaleLowerCase() === 'topaz' ? 'TOP' : team.shortName || team.short,
-        color: team.primaryColor || team.color
-      });
-      scoreManager.updateTeams({
-        home: { ...currentTeams.home, ...scoreTeam(session.teams.home) },
-        away: { ...currentTeams.away, ...scoreTeam(session.teams.away) }
-      });
-    }
+    applySessionTeamBranding(session);
     matchEngine.pauseClock();
     matchEngine.pauseOffenseClock();
     scoreManager.resetScore();
@@ -108,6 +110,7 @@ function registerIpcHandlers({
   ipcMain.handle('session:activate', () => sessionManager.activate());
   ipcMain.handle('session:resume', () => {
     const session = sessionManager.resume();
+    applySessionTeamBranding(session);
     if (session.modeId === 'athletics') graphicsEngine.resetAthleticsScorebug();
     else graphicsEngine.setScorebugVisible(true);
     if (session.modeId !== 'athletics') graphicsEngine.setScorebugExpanded(false);
@@ -228,6 +231,7 @@ function registerIpcHandlers({
   replayEngine.on('replayStateChanged', (status) => sendToRenderer('replay:stateChanged', status));
 
   graphicsEngine.on('queueUpdated', (q) => sendToRenderer('graphics:queueUpdated', q));
+  graphicsEngine.on('substitutionsChanged', state => sendToRenderer('graphics:substitutionsChanged', state));
   graphicsEngine.on('screenCenterScorebugChanged', visible =>
     sendToRenderer('graphics:screenCenterScorebugChanged', visible)
   );
@@ -298,6 +302,7 @@ function registerIpcHandlers({
   ipcMain.handle('score:addAway', (_, amount) => scoreManager.addAway(amount));
   ipcMain.handle('score:subtractAway', (_, amount) => scoreManager.subtractAway(amount));
   ipcMain.handle('score:set', (_, { home, away }) => scoreManager.setScore(home, away));
+  ipcMain.handle('score:undo', () => scoreManager.undoLastScore());
   ipcMain.handle('score:reset', () => matchEngine.resetScoreAndSets());
   ipcMain.handle('score:updateTeams', (_, teamsData) => scoreManager.updateTeams(teamsData));
 
@@ -340,7 +345,12 @@ function registerIpcHandlers({
   }));
   ipcMain.handle('graphics:showTopMessage', (_, data) => graphicsEngine.showTopMessage(data));
   ipcMain.handle('graphics:hideTopMessage', () => graphicsEngine.hideTopMessage());
+  ipcMain.handle('graphics:showSubstitutions', (_, data) => graphicsEngine.showSubstitutions(data));
+  ipcMain.handle('graphics:hideSubstitutions', () => graphicsEngine.hideSubstitutions());
+  ipcMain.handle('graphics:getSubstitutions', () => graphicsEngine.getSubstitutionsState());
   ipcMain.handle('graphics:getPresets', () => graphicsEngine.messages.getPresets(scoreManager.getScore()));
+  ipcMain.handle('graphics:getCustomPresets', () => graphicsEngine.messages.getCustomPresets());
+  ipcMain.handle('graphics:savePresets', (_, presets) => graphicsEngine.messages.savePresets(presets));
   ipcMain.handle('graphics:getQueue', () => graphicsEngine.messages.getQueueState());
   ipcMain.handle('graphics:enqueue', (_, item) => graphicsEngine.enqueueMessage(item));
   ipcMain.handle('graphics:dequeue', () => graphicsEngine.messages.dequeue());

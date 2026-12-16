@@ -101,11 +101,13 @@ bos/
 
 ### 0. Install and configure
 
-Requirements: Windows 10/11 (or macOS/Linux for development), Node.js 20 or newer, and OBS Studio 28+ with the WebSocket server enabled.
+Requirements: Windows 10/11 or macOS, Node.js 22.12.0 or newer, and OBS Studio 28+ with the WebSocket server enabled.
 
 ```bash
-npm install            # installs Electron, obs-websocket-js and ws
+npm ci                 # installs dependencies for this computer's operating system
 ```
+
+Run the install command separately on every computer and operating system you use. Electron includes a native executable for the current OS and CPU architecture, so do not copy or share `node_modules` between Windows and macOS (including on a shared USB drive). When switching operating systems, run `npm ci` again in the project folder before launching.
 
 Configuration lives in `config/bos.json`. That file is **not** shipped in the release archive (it can hold your OBS password).
 If you already have a `config/bos.json`, copy it into the new `config/` folder. Otherwise either copy
@@ -146,16 +148,16 @@ Table Tennis setup selects two different active houses, then assigns singles (1v
 Football keeps match state, the clock, added time, goal controls, score correction, and its
 event log together in the session control panel, with on-screen messages in the adjacent panel.
 Athletics uses a dedicated event-control screen rather than a match scoreboard. It starts
-with the configured houses and logos from the root `teams.json` file and supports additional
+with the configured houses and logos from `config/teams.json` and supports additional
 houses and their logos. Team and house names, short names, colors, and logos are configured
 together there; logo paths are relative to the application root. The bundled Garnet, Emerald,
-and Topaz PNGs are under `graphics/score/assets/houses/`. Add 2 to 16 distinct entries to the
+and Topaz PNGs are under `config/logos/`. Add 2 to 16 distinct entries to the
 `teams` array to use another school or competition's teams. Set `"active": false` to hide an
 entry from all team and house lists; set it to `true` to include it. At least two teams must be
 active. If omitted, `active` defaults to `true`. Sports setup selects two active entries;
 Athletics uses every active entry as a house.
 
-Each entry in `teams.json` has an `id`, `name`, optional `active` boolean and `shortName`,
+Each entry in `config/teams.json` has an `id`, `name`, optional `active` boolean and `shortName`,
 six-digit hex `color` and `secondaryColor`, and an application-root-relative PNG, JPEG, or SVG
 `logo` path. For example:
 
@@ -169,7 +171,7 @@ six-digit hex `color` and `secondaryColor`, and an application-root-relative PNG
       "shortName": "NORTH",
       "color": "#2563eb",
       "secondaryColor": "#172554",
-      "logo": "logos/north-school.png"
+      "logo": "config/logos/north-school.png"
     },
     {
       "id": "south-school",
@@ -178,12 +180,12 @@ six-digit hex `color` and `secondaryColor`, and an application-root-relative PNG
       "shortName": "SOUTH",
       "color": "#dc2626",
       "secondaryColor": "#7f1d1d",
-      "logo": "logos/south-school.png"
+      "logo": "config/logos/south-school.png"
     }
   ]
 }
 ```
-Houses are your active teams from `teams.json` — each entry's name, color, short name, and
+Houses are your active teams from `config/teams.json` — each entry's name, color, short name, and
 logo carry into the Athletics session automatically.
 
 Before a meet, operators build the event schedule in session setup:
@@ -235,7 +237,7 @@ A second, standalone browser source displays the **same expanded score bug** dea
 Add it as an OBS Browser Source at `http://localhost:8088/graphics/screen-center-scorebug/` and position it above your corner score bug source in the OBS stack.
 
 Replace the bundled square placeholder house logos in
-`graphics/score/assets/houses/` with final PNG artwork when available. Uploaded team/house
+`config/logos/` with final PNG artwork when available. Uploaded team/house
 logos take precedence over those defaults.
 
 Basketball sessions use quarter labels, an independently configurable game-clock start time,
@@ -297,7 +299,7 @@ their original location; SLC does not copy or delete them.
 ## House Colours
 
 Three houses drive the broadcast palette: **Garnet (Red)**, **Emerald (Green)** and
-**Topaz (Yellow)**. Team names, short names, colors, and logos are configured in `teams.json`,
+**Topaz (Yellow)**. Team names, short names, colors, and logos are configured in `config/teams.json`,
 then selected for each session. Dynamic graphics use the selected team's color.
 
 ---

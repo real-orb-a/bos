@@ -142,6 +142,13 @@ async function initializeApp() {
   const saveSessionSnapshot = () => {
     sessionManager.saveSnapshot(scoreManager.getScore(), matchEngine.getFullState());
   };
+  scoreManager.on('scoreChanged', (data) => eventLogger.recordEvent(data.undoOf ? 'SCORE_UNDONE' : 'SCORE_CHANGED', {
+    eventId: data.undoOf || undefined,
+    team: data.team,
+    previous: data.prev,
+    value: data.current,
+    source: 'operator'
+  }));
   scoreManager.on('scoreChanged', saveSessionSnapshot);
   scoreManager.on('teamsUpdated', saveSessionSnapshot);
   matchEngine.on('clockTick', saveSessionSnapshot);

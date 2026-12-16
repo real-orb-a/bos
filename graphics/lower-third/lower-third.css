@@ -155,3 +155,35 @@ body {
 }
 .lower-third.new-notice .lt-title, .lower-third.new-notice .lt-subtitle { display: none !important; }
 .lower-third.new-notice .lt-side { display: none; }
+
+/* Custom notice template: editable heading and supporting copy, without the side highlight. */
+.lower-third.custom-notice .lt-banner {
+  width: min(900px, calc(100vw - 80px));
+  min-width: 0;
+  transform: none;
+  border: 0;
+  border-left: 7px solid var(--lt-accent, #38bdf8);
+  border-radius: 4px;
+  background: linear-gradient(110deg, rgba(8, 11, 20, .98), rgba(15, 19, 32, .94));
+}
+.lower-third.custom-notice .lt-accent { display: none; }
+.lower-third.custom-notice .lt-content {
+  width: 100%;
+  transform: none;
+  padding: 18px 24px;
+}
+.lower-third.custom-notice .lt-text { gap: 7px; white-space: normal; }
+.lower-third.custom-notice .lt-title {
+  font-size: 24px;
+  white-space: normal;
+}
+.lower-third.custom-notice .lt-subtitle {
+  color: #fff;
+  font-size: 17px;
+  line-height: 1.4;
+  letter-spacing: .2px;
+  text-transform: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lower-third.custom-notice .lt-side { display: none; }
