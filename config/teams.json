@@ -32,9 +32,36 @@
       "name": "Stafford Sri Lankan School Doha",
       "active": true,
       "shortName": "SSLSD",
-      "color": "#c6ab65",
-      "secondaryColor": "#e1e546",
+      "color": "#FFFFFF",
+      "secondaryColor": "#FFFFFF",
       "logo": "config/logos/sslsd.png"
+    },
+    {
+      "id": "dps-mis",
+      "name": "Delhi Public School – Modern Indian School",
+      "active": true,
+      "shortName": "DPS MIS",
+      "color": "#000000",
+      "secondaryColor": "#000000",
+      "logo": "config/logos/dps-mis.png"
+    },
+    {
+      "id": "alkhor",
+      "name": "Al Khor Academy",
+      "active": true,
+      "shortName": "Al Khor",
+      "color": "#341539",
+      "secondaryColor": "#341539",
+      "logo": "config/logos/alkhor.png"
+    },
+    {
+      "id": "slsm",
+      "name": "Sri Lankan School Muscat",
+      "active": true,
+      "shortName": "SLSM",
+      "color": "#FFFFFF",
+      "secondaryColor": "#FFFFFF",
+      "logo": "config/logos/slsm.png"
     }
   ]
 }
